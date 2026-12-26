@@ -11,6 +11,8 @@ export interface ItemState {
   known?: boolean
   /** ms timestamp of the last answer */
   last: number
+  /** ms timestamp of the last change of any kind; missing in records from version 1 */
+  at?: number
 }
 
 export type Status = 'new' | 'learning' | 'known'

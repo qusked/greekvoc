@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { loadContent, type Content } from './lib/content'
-import { initStore } from './lib/store'
+import { saveFile } from './lib/backup'
+import { initStore, LoadError, rawDump, useSaveFailed } from './lib/store'
+import { initSync, needsAttention, useSync } from './lib/sync'
 import Practice from './screens/Practice'
 import Stats from './screens/Stats'
 import Verbs from './screens/Verbs'
@@ -15,25 +17,80 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'words', label: 'Λέξεις', icon: 'M5 5.500A1.500 1.500 0 0 1 6.500 4H19v13H6.500A1.500 1.500 0 0 0 5 18.500v-13Zm0 13A1.500 1.500 0 0 0 6.500 20H19' },
 ]
 
+const PROBLEM: Record<'other' | LoadError['reason'], string> = {
+  other: 'Κάτι πήγε στραβά. Δοκίμασε ξανά.',
+  unreadable: 'Η πρόοδός σου υπάρχει, αλλά το τηλέφωνο δεν μπορεί να τη διαβάσει τώρα. Κλείσε την εφαρμογή και άνοιξέ την ξανά.',
+  damaged: 'Η αποθηκευμένη πρόοδος δεν διαβάζεται σωστά. Κράτα πρώτα ένα αντίγραφο.',
+  newer: 'Η πρόοδός σου είναι από πιο νέα έκδοση. Κλείσε την εφαρμογή και άνοιξέ την ξανά.',
+}
+
+/** Shown instead of an empty app when saved progress exists but cannot be opened. */
+function LoadProblem({ reason, onForce }: { reason: keyof typeof PROBLEM; onForce: () => void }) {
+  // Prepared in advance: a phone only opens the share sheet right after a tap, and reading faulty storage takes seconds.
+  const [dump, setDump] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
+  useEffect(() => {
+    if (reason !== 'other') rawDump().then(setDump)
+  }, [reason])
+
+  return (
+    <div className="splash problem">
+      <p>{PROBLEM[reason]}</p>
+      <button className="btn primary" onClick={() => location.reload()}>
+        Δοκίμασε ξανά
+      </button>
+      {reason !== 'other' && (
+        <button className="btn ghost" disabled={dump === null} onClick={() => saveFile('ellinika-rescue.json', dump!).then((r) => setSaved(r !== 'cancelled'))}>
+          {dump === null ? 'Ετοιμάζεται το αντίγραφο…' : saved ? 'Έτοιμο. Έλεγξε το αρχείο' : 'Αποθήκευση αντιγράφου'}
+        </button>
+      )}
+      {(reason === 'unreadable' || reason === 'damaged') && (
+        <button className="btn ghost" onClick={onForce}>
+          Συνέχεια χωρίς την παλιά πρόοδο
+        </button>
+      )}
+    </div>
+  )
+}
+
 export default function App() {
   const [content, setContent] = useState<Content | null>(null)
-  const [error, setError] = useState(false)
+  const [error, setError] = useState<'other' | LoadError['reason'] | null>(null)
   const [tab, setTab] = useState<Tab>('practice')
 
-  useEffect(() => {
-    Promise.all([loadContent(), initStore()])
-      .then(([c]) => setContent(c))
+  const saveFailed = useSaveFailed()
+  const syncBroken = needsAttention(useSync())
+
+  const start = useCallback((force = false) => {
+    setError(null)
+    Promise.all([loadContent(), initStore(force)])
+      .then(([c]) => {
+        setContent(c)
+        initSync()
+      })
       .catch((e) => {
         console.error(e)
-        setError(true)
+        setError(e instanceof LoadError ? e.reason : 'other')
       })
   }, [])
 
-  if (error) return <div className="splash">Κάτι πήγε στραβά. Δοκίμασε ξανά.</div>
+  useEffect(() => start(), [start])
+
+  if (error) return <LoadProblem reason={error} onForce={() => start(true)} />
   if (!content) return <div className="splash">Ελληνικά…</div>
 
   return (
     <div className="app">
+      {saveFailed && (
+        <p className="save-alert" role="alert">
+          Η πρόοδος δεν αποθηκεύεται! Στατιστικά → «Εξαγωγή προόδου»
+        </p>
+      )}
+      {syncBroken && !saveFailed && tab !== 'stats' && (
+        <button className="save-alert soft" onClick={() => setTab('stats')}>
+          Το online αντίγραφο σταμάτησε. Δες τα Στατιστικά
+        </button>
+      )}
       <main>
         {/* Quiz screens stay mounted so a card in progress survives switching tabs. */}
         <div hidden={tab !== 'practice'} className="screen">

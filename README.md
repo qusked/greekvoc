@@ -6,7 +6,7 @@ A phone-first web app for daily Greek practice at A2 level: vocabulary in contex
 
 - **Εξάσκηση**: a Greek sentence with a missing word and four options (sometimes a Russian word to translate into Greek).
 - **Ρήματα**: verb + tense + person, pick the right form. Tenses are switchable.
-- **Στατιστικά**: daily goal, streak, remembered words, activity calendar, settings, export and import of progress.
+- **Στατιστικά**: daily goal, streak, remembered words, activity calendar, settings, backups.
 - **Λέξεις**: the whole word list with search, status filters and examples.
 
 A word counts as remembered after four correct reviews spread over about eleven days, or when you tap "Το ξέρω". A wrong answer sends it back to learning.
@@ -33,4 +33,10 @@ Pushing to `main` builds and publishes the app with GitHub Actions (`.github/wor
 
 ## Progress and backups
 
-Progress is stored in the browser (IndexedDB, with a localStorage copy). It lives on one device and one browser, so use "Εξαγωγή προόδου" on the stats screen from time to time to keep a backup file.
+Progress is stored in the browser (IndexedDB, with a localStorage copy) on each device. Every save merges with what is already stored, so an old or empty copy cannot erase newer answers. If saved progress exists but cannot be read, the app says so instead of starting empty.
+
+- **Snapshots**: one a day (7 days, then one a week for 5 weeks), plus one before every reset, restore or import. Restore them from the stats screen, "Προηγούμενα αντίγραφα".
+- **Online copy**: connect a private GitHub repository on the stats screen. The app keeps `progress.json` there, at most every two minutes while you practise. The access key stays in the browser on that device and is never part of a backup; use a fine-grained token limited to that one repository (Contents: read and write).
+- **Files**: "Εξαγωγή προόδου" and "Εισαγωγή προόδου". An import is merged into the present progress.
+
+Version 1 data (database `greek-learner`, key `greek-learner-progress`) is copied on the first start and never changed. Do not rename existing item keys (`w:<word>`, `v:<lemma>:<tense>`): progress is attached to them.

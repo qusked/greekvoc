@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo } from 'react'
 import { FlameIcon } from '../components/Quiz'
 import { TENSE_LABEL, verbOrder, type Content } from '../lib/content'
 import { dayKey, dayNumber, isDue, statusOf, type ItemState } from '../lib/srs'
-import { replaceAll, resetAll, sanitize, storageAtRisk, streak, todayLog, updateSettings, useProgress, type Progress } from '../lib/store'
+import { streak, todayLog, updateSettings, useProgress, type Progress } from '../lib/store'
+import Backup from './Backup'
 
 interface Tally {
   known: number
@@ -102,14 +103,6 @@ function Calendar({ p, today }: { p: Progress; today: number }) {
 export default function Stats({ content }: { content: Content }) {
   const p = useProgress()
   const today = dayNumber()
-  const fileInput = useRef<HTMLInputElement>(null)
-  const [message, setMessage] = useState('')
-  const [confirmReset, setConfirmReset] = useState(false)
-  const [atRisk, setAtRisk] = useState(false)
-
-  useEffect(() => {
-    storageAtRisk().then(setAtRisk)
-  }, [])
 
   const s = useMemo(() => {
     const words = tally(content.wordOrder, p.items, today)
@@ -123,29 +116,6 @@ export default function Stats({ content }: { content: Content }) {
   }, [content, p, today])
 
   const log = todayLog(p)
-
-  const exportFile = () => {
-    const blob = new Blob([JSON.stringify(p)], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `ellinika-${dayKey(today)}.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
-    setMessage('Το αρχείο αποθηκεύτηκε.')
-  }
-
-  const importFile = async (file: File | undefined) => {
-    if (!file) return
-    try {
-      const next = sanitize(JSON.parse(await file.text()))
-      if (!next) throw new Error('bad file')
-      replaceAll(next)
-      setMessage('Η πρόοδος φορτώθηκε.')
-    } catch {
-      setMessage('Το αρχείο δεν είναι έγκυρο.')
-    }
-    if (fileInput.current) fileInput.current.value = ''
-  }
 
   return (
     <section className="page">
@@ -251,49 +221,9 @@ export default function Stats({ content }: { content: Content }) {
             </button>
           </div>
         </div>
-        {atRisk && (
-          <p className="warn" role="note">
-            Η πρόοδος αποθηκεύεται μόνο σε αυτόν τον browser και μπορεί να σβηστεί αν δεν ανοίξεις τη σελίδα για μέρες. Πρόσθεσε την εφαρμογή στην αρχική οθόνη και
-            κράτα αντίγραφο με την «Εξαγωγή προόδου».
-          </p>
-        )}
-        <div className="setting-buttons">
-          <button className="btn ghost" onClick={exportFile}>
-            Εξαγωγή προόδου
-          </button>
-          <button className="btn ghost" onClick={() => fileInput.current?.click()}>
-            Εισαγωγή προόδου
-          </button>
-          <input ref={fileInput} type="file" accept="application/json,.json" hidden onChange={(e) => importFile(e.target.files?.[0])} />
-          {confirmReset ? (
-            <div className="confirm">
-              <span>Να σβηστεί όλη η πρόοδος;</span>
-              <button
-                className="btn danger"
-                onClick={() => {
-                  resetAll()
-                  setConfirmReset(false)
-                  setMessage('Η πρόοδος σβήστηκε.')
-                }}
-              >
-                Ναι, σβήσε
-              </button>
-              <button className="btn ghost" onClick={() => setConfirmReset(false)}>
-                Άκυρο
-              </button>
-            </div>
-          ) : (
-            <button className="btn ghost danger-text" onClick={() => setConfirmReset(true)}>
-              Διαγραφή προόδου
-            </button>
-          )}
-        </div>
-        {message && (
-          <p className="note" role="status">
-            {message}
-          </p>
-        )}
       </div>
+
+      <Backup />
     </section>
   )
 }
