@@ -9,7 +9,7 @@
     "content": "node scripts/build-content.mjs",
     "build": "node scripts/build-content.mjs && tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "test": "vitest run"
+    "test": "node scripts/build-content.mjs && vitest run"
   },
   "dependencies": {
     "react": "^19.3.1",

@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
 import { FlameIcon } from '../components/Quiz'
-import { TENSE_LABEL, verbOrder, type Content } from '../lib/content'
+import type { Content } from '../lib/content'
 import { dayKey, dayNumber, isDue, statusOf, type ItemState } from '../lib/srs'
 import { streak, todayLog, updateSettings, useProgress, type Progress } from '../lib/store'
+import { allStemKeys, aspectKeys, endingKeys } from '../lib/verbs'
 import Backup from './Backup'
 
 interface Tally {
@@ -110,9 +111,11 @@ export default function Stats({ content }: { content: Content }) {
       lv,
       t: tally(content.words.filter((w) => w.level === lv).map((w) => `w:${w.el}`), p.items, today),
     }))
-    const verbs = tally(verbOrder(content.verbs, p.settings.tenses), p.items, today)
+    const verbs = tally(allStemKeys(content), p.items, today)
+    const aspect = tally(aspectKeys(content), p.items, today)
+    const endings = tally(endingKeys(), p.items, today)
     const all = Object.values(p.days).reduce((a, d) => ({ n: a.n + d.n, ok: a.ok + d.ok }), { n: 0, ok: 0 })
-    return { words, levels, verbs, all, days: Object.values(p.days).filter((d) => d.n > 0).length }
+    return { words, levels, verbs, aspect, endings, all, days: Object.values(p.days).filter((d) => d.n > 0).length }
   }, [content, p, today])
 
   const log = todayLog(p)
@@ -136,7 +139,7 @@ export default function Stats({ content }: { content: Content }) {
           </div>
           <div>
             <dt>Για επανάληψη</dt>
-            <dd>{s.words.due + s.verbs.due}</dd>
+            <dd>{s.words.due + s.verbs.due + s.aspect.due + s.endings.due}</dd>
           </div>
         </dl>
       </div>
@@ -170,7 +173,20 @@ export default function Stats({ content }: { content: Content }) {
         </p>
         <Stack t={s.verbs} />
         <Legend t={s.verbs} />
-        <p className="note">{p.settings.tenses.map((t) => TENSE_LABEL[t]).join(' · ')}</p>
+        <div className="levels">
+          {[
+            { name: 'Μία φορά ή συχνά;', t: s.aspect },
+            { name: 'Καταλήξεις', t: s.endings },
+          ].map(({ name, t }) => (
+            <div key={name} className="level wide">
+              <span className="level-name">{name}</span>
+              <Stack t={t} />
+              <span className="level-num">
+                {t.known}/{t.total}
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="card">

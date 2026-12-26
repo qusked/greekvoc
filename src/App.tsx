@@ -3,16 +3,16 @@ import { loadContent, type Content } from './lib/content'
 import { saveFile } from './lib/backup'
 import { initStore, LoadError, rawDump, useSaveFailed } from './lib/store'
 import { initSync, needsAttention, useSync } from './lib/sync'
+import Learn from './screens/Learn'
 import Practice from './screens/Practice'
 import Stats from './screens/Stats'
-import Verbs from './screens/Verbs'
 import Words from './screens/Words'
 
-type Tab = 'practice' | 'verbs' | 'stats' | 'words'
+type Tab = 'practice' | 'learn' | 'stats' | 'words'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'practice', label: 'Εξάσκηση', icon: 'M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H12l-4.500 4v-4h-1A2.500 2.500 0 0 1 4 13.500v-7Z' },
-  { id: 'verbs', label: 'Ρήματα', icon: 'M12 7v5l3.500 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z' },
+  { id: 'learn', label: 'Μαθαίνω', icon: 'M12 5 2.500 9.500 12 14l9.500-4.500L12 5Zm-6 6.500V16c0 1.200 2.700 2.800 6 2.800s6-1.600 6-2.800v-4.500' },
   { id: 'stats', label: 'Στατιστικά', icon: 'M5 20v-7m7 7V4m7 16v-11' },
   { id: 'words', label: 'Λέξεις', icon: 'M5 5.500A1.500 1.500 0 0 1 6.500 4H19v13H6.500A1.500 1.500 0 0 0 5 18.500v-13Zm0 13A1.500 1.500 0 0 0 6.500 20H19' },
 ]
@@ -96,8 +96,8 @@ export default function App() {
         <div hidden={tab !== 'practice'} className="screen">
           <Practice content={content} />
         </div>
-        <div hidden={tab !== 'verbs'} className="screen">
-          <Verbs content={content} />
+        <div hidden={tab !== 'learn'} className="screen scroll">
+          <Learn content={content} />
         </div>
         {tab === 'stats' && (
           <div className="screen scroll">

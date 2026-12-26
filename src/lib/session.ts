@@ -4,13 +4,15 @@ import type { ItemState } from './srs'
 export interface Session {
   /** number of cards answered in this session */
   count: number
+  /** cards answered since the last new item */
+  sinceNew: number
   /** keys of the most recent cards, newest last */
   recent: string[]
   /** items answered wrong, to be repeated a few cards later */
   relearn: { key: string; at: number }[]
 }
 
-export const newSession = (): Session => ({ count: 0, recent: [], relearn: [] })
+export const newSession = (): Session => ({ count: 0, sinceNew: 0, recent: [], relearn: [] })
 
 const RELEARN_GAP = 3
 const RECENT_WINDOW = 4
@@ -32,7 +34,9 @@ export function pickNext(
   rnd: () => number = Math.random,
 ): { key: string; kind: PickKind } | null {
   if (order.length === 0) return null
-  const recent = new Set(session.recent.slice(-RECENT_WINDOW))
+  // In a tiny deck at least one item must stay available, but never the one just answered.
+  const window = Math.min(RECENT_WINDOW, order.length - 1)
+  const recent = new Set(window > 0 ? session.recent.slice(-window) : [])
   const inOrder = new Set(order)
 
   const ready = session.relearn.find((r) => session.count - r.at >= RELEARN_GAP && inOrder.has(r.key))
@@ -50,7 +54,7 @@ export function pickNext(
     }
   }
 
-  const wantNew = firstNew !== undefined && (due.length === 0 || session.count % NEW_EVERY === NEW_EVERY - 1)
+  const wantNew = firstNew !== undefined && (due.length === 0 || session.sinceNew >= NEW_EVERY - 1)
   if (wantNew) return { key: firstNew!, kind: 'new' }
   if (due.length) {
     due.sort((a, b) => items[a].due - items[b].due || items[a].last - items[b].last)
@@ -69,11 +73,11 @@ export function pickNext(
   return { key: pool[Math.floor(rnd() * pool.length)], kind: 'extra' }
 }
 
-export function recordAnswer(session: Session, key: string, correct: boolean): Session {
+export function recordAnswer(session: Session, key: string, correct: boolean, isNew = false): Session {
   const relearn = session.relearn.filter((r) => r.key !== key)
   const count = session.count + 1
   if (!correct) relearn.push({ key, at: count })
-  return { count, recent: [...session.recent.slice(-8), key], relearn }
+  return { count, sinceNew: isNew ? 0 : session.sinceNew + 1, recent: [...session.recent.slice(-8), key], relearn }
 }
 
 export function shuffle<T>(arr: readonly T[], rnd: () => number = Math.random): T[] {

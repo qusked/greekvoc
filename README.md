@@ -5,7 +5,7 @@ A phone-first web app for daily Greek practice at A2 level: vocabulary in contex
 ## Screens
 
 - **Εξάσκηση**: a Greek sentence with a missing word and four options (sometimes a Russian word to translate into Greek).
-- **Ρήματα**: verb + tense + person, pick the right form. Tenses are switchable.
+- **Μαθαίνω**: verbs learned as three forms (γράφω, έγραψα, θα γράψω) in families that change the same way, plus endings and "once or often" sentences. Answers step up from choosing to tiles to typing.
 - **Στατιστικά**: daily goal, streak, remembered words, activity calendar, settings, backups.
 - **Λέξεις**: the whole word list with search, status filters and examples.
 
@@ -23,7 +23,7 @@ npm run build      # production build in dist/
 
 ## Content
 
-`content/raw` holds the source files: 16 topic sets of words (each word has two gap sentences with three wrong options and Russian translations) and three sets of verb conjugation tables. `npm run content` validates and merges them into `src/data` and writes what it dropped to `content/build-report.txt`.
+`content/raw` holds the source files: 16 topic sets of words (each word has two gap sentences with three wrong options and Russian translations) and three sets of verb conjugation tables, example phrases and extra accepted forms (`extra-verbs.json`), and sentences where only one aspect fits (`aspect.json`). `npm run content` validates and merges them into `src/data` and writes what it dropped to `content/build-report.txt`.
 
 The content was generated and proofread by AI. If you find a mistake, fix it in `content/raw` and run `npm run content`.
 
@@ -39,4 +39,4 @@ Progress is stored in the browser (IndexedDB, with a localStorage copy) on each 
 - **Online copy**: connect a private GitHub repository on the stats screen. The app keeps `progress.json` there, at most every two minutes while you practise. The access key stays in the browser on that device and is never part of a backup; use a fine-grained token limited to that one repository (Contents: read and write).
 - **Files**: "Εξαγωγή προόδου" and "Εισαγωγή προόδου". An import is merged into the present progress.
 
-Version 1 data (database `greek-learner`, key `greek-learner-progress`) is copied on the first start and never changed. Do not rename existing item keys (`w:<word>`, `v:<lemma>:<tense>`): progress is attached to them.
+Version 1 data (database `greek-learner`, key `greek-learner-progress`) is copied on the first start and never changed. Do not rename existing item keys (`w:<word>`, `v:<lemma>:<tense>` from the old drill, `s:<lemma>[:past|:perf]`, `e:<set>:<person>`, `a:<skill>:<slot>`): progress is attached to them.

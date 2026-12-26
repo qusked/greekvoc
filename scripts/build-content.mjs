@@ -142,6 +142,46 @@ for (let i = 0; verbBatches.some((b) => i < b.length); i++) {
   }
 }
 
+// ───────────── verb trainer: phrases, other accepted forms, aspect sentences ─────────────
+
+const readObject = (f) => {
+  try {
+    return JSON.parse(readFileSync(join(RAW, f), 'utf8'))
+  } catch (e) {
+    note(f, `unreadable (${e.message})`)
+    return null
+  }
+}
+const verbByLemma = new Map(verbs.map((v) => [v.lemma, v]))
+for (const x of readObject('extra-verbs.json') ?? []) {
+  const verb = verbByLemma.get(x.lemma)
+  if (!verb) {
+    note('extra-verbs.json', `unknown verb «${x.lemma}»`)
+    continue
+  }
+  for (const side of ['past', 'fut']) if (x[side]?.el && CYRILLIC.test(x[side].ru) && !LATIN_LOOKALIKE.test(x[side].el)) verb[side] = { el: norm(x[side].el), ru: norm(x[side].ru) }
+  const alts = (x.alts ?? []).filter((a) => TENSE_KEYS.includes(a.field) && a.person >= 0 && a.person < 6 && a.form && a.form !== verb[a.field][a.person] && !LATIN_LOOKALIKE.test(a.form))
+  if (alts.length) verb.alts = alts.map((a) => ({ field: a.field, person: a.person, form: norm(a.form) }))
+}
+
+const ASPECT_FIELDS = { 'past-once': ['aorist', 'imperfect'], 'past-duration': ['aorist', 'imperfect'], 'past-fact': ['aorist', 'imperfect'], 'past-habit': ['imperfect', 'aorist'], 'past-progress': ['imperfect', 'aorist'], 'fut-once': ['subj', 'present'], 'na-once': ['subj', 'present'], 'fut-habit': ['present', 'subj'], 'na-habit': ['present', 'subj'], 'na-phase': ['present', 'subj'] }
+const aspect = []
+for (const x of readObject('aspect.json') ?? []) {
+  const verb = verbByLemma.get(x.lemma)
+  const fields = ASPECT_FIELDS[x.skill]
+  const err =
+    !verb || !fields ? 'unknown verb or skill'
+    : x.el.split('___').length !== 2 || x.el.startsWith('___') ? 'needs one gap, not at the start'
+    : verb[fields[0]][x.person] !== x.answer || verb[fields[1]][x.person] !== x.other ? 'forms do not match the verb table'
+    : x.answer === x.other ? 'both forms are the same'
+    : LATIN_LOOKALIKE.test(x.el) ? 'latin letters in Greek text'
+    : !CYRILLIC.test(x.ru) || !CYRILLIC.test(x.why) ? 'Russian text missing'
+    : null
+  if (err) note(`aspect.json «${x.el}»`, `dropped: ${err}`)
+  else aspect.push({ skill: x.skill, el: norm(x.el), lemma: x.lemma, person: x.person, answer: x.answer, other: x.other, ru: norm(x.ru), why: norm(x.why) })
+}
+
+writeFileSync(join(OUT, 'aspect.json'), JSON.stringify(aspect))
 writeFileSync(join(OUT, 'words.json'), JSON.stringify(words))
 writeFileSync(join(OUT, 'verbs.json'), JSON.stringify(verbs))
 writeFileSync(join(root, 'content/build-report.txt'), problems.join('\n') + '\n')
@@ -151,9 +191,9 @@ console.log(`words: ${words.length} kept of ${rawCount} raw, ${words.reduce((a, 
 console.log(`  levels: ${count(words, 'level')}`)
 console.log(`  topics: ${count(words, 'topic')}`)
 console.log(`  pos:    ${count(words, 'pos')}`)
-console.log(`verbs: ${verbs.length}`)
+console.log(`verbs: ${verbs.length}, ${verbs.filter((v) => v.past && v.fut).length} with phrases; ${aspect.length} aspect sentences`)
 console.log(`${problems.length} notes written to content/build-report.txt`)
-if (words.length < 100 || verbs.length < 10) {
+if (words.length < 100 || verbs.length < 10 || aspect.length < 90) {
   console.error('content looks incomplete, refusing to build')
   process.exit(1)
 }
