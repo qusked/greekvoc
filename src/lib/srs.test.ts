@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildVerbCard, buildWordCard, distinctTenses, fold, tenseForms, verbOrder, type Content, type Verb, type Word } from './content'
+import { buildWordCard, fold, type Content, type Word } from './content'
 import { newSession, pickNext, recordAnswer } from './session'
 import { applyAnswer, dayKey, dayNumber, INTERVALS, markKnown, REMEMBERED_BOX, statusOf, unmarkKnown, type ItemState } from './srs'
 import { emptyProgress } from './progress'
@@ -80,7 +80,7 @@ describe('session', () => {
     const items = { a: seen(T), b: seen(T - 1) }
     const s = newSession()
     expect(pickNext(order, items, T, s, () => 0)).toEqual({ key: 'b', kind: 'review' })
-    expect(pickNext(order, items, T, { ...s, count: 3 }, () => 0)).toEqual({ key: 'c', kind: 'new' })
+    expect(pickNext(order, items, T, { ...s, sinceNew: 3 }, () => 0)).toEqual({ key: 'c', kind: 'new' })
   })
 
   it('repeats a wrong answer after three other cards, not immediately', () => {
@@ -117,27 +117,37 @@ describe('session', () => {
     expect(pickNext(['a'], { a: seen(T + 5) }, T, { ...newSession(), recent: ['a'] })?.key).toBe('a')
     expect(pickNext([], {}, T, newSession())).toBeNull()
   })
+
+  it('never asks the same item twice in a row, even in tiny decks', () => {
+    for (const order of [['a', 'b'], ['a', 'b', 'c'], ['a', 'b', 'c', 'd']]) {
+      const items = Object.fromEntries(order.map((k) => [k, seen(T + 5)]))
+      let s = newSession()
+      let last = ''
+      for (let i = 0; i < 100; i++) {
+        const { key } = pickNext(order, items, T, s)!
+        expect(key).not.toBe(last)
+        last = key
+        s = recordAnswer(s, key, true)
+      }
+    }
+  })
+
+  it('keeps bringing new items while reviews wait, even when each new item is repeated', () => {
+    const order = Array.from({ length: 200 }, (_, i) => `k${i}`)
+    const items = Object.fromEntries(order.slice(0, 100).map((k) => [k, seen(T)]))
+    let s = newSession()
+    let fresh = 0
+    for (let i = 0; i < 40; i++) {
+      const p = pickNext(order, items, T, s)!
+      if (p.kind === 'new') fresh++
+      items[p.key] = seen(T + 1)
+      s = recordAnswer(s, p.key, p.kind !== 'new', p.kind === 'new')
+    }
+    expect(fresh).toBeGreaterThanOrEqual(8)
+  })
 })
 
 describe('content', () => {
-  const grafo: Verb = {
-    lemma: 'γράφω',
-    ru: 'писать',
-    voice: 'active',
-    present: ['γράφω', 'γράφεις', 'γράφει', 'γράφουμε', 'γράφετε', 'γράφουν'],
-    aorist: ['έγραψα', 'έγραψες', 'έγραψε', 'γράψαμε', 'γράψατε', 'έγραψαν'],
-    imperfect: ['έγραφα', 'έγραφες', 'έγραφε', 'γράφαμε', 'γράφατε', 'έγραφαν'],
-    subj: ['γράψω', 'γράψεις', 'γράψει', 'γράψουμε', 'γράψετε', 'γράψουν'],
-  }
-  const eimai: Verb = {
-    lemma: 'είμαι',
-    ru: 'быть',
-    voice: 'passive',
-    present: ['είμαι', 'είσαι', 'είναι', 'είμαστε', 'είστε', 'είναι'],
-    aorist: ['ήμουν', 'ήσουν', 'ήταν', 'ήμασταν', 'ήσασταν', 'ήταν'],
-    imperfect: ['ήμουν', 'ήσουν', 'ήταν', 'ήμασταν', 'ήσασταν', 'ήταν'],
-    subj: ['είμαι', 'είσαι', 'είναι', 'είμαστε', 'είστε', 'είναι'],
-  }
   const mk = (el: string, ru: string, pos = 'noun', topic = 't'): Word => ({
     el,
     ru,
@@ -149,37 +159,12 @@ describe('content', () => {
   const words = [mk('το σπίτι', 'дом'), mk('το βιβλίο', 'книга'), mk('το νερό', 'вода'), mk('το παιδί', 'ребёнок'), mk('τρέχω', 'бежать', 'verb')]
   const content: Content = {
     words,
-    verbs: [grafo, eimai],
+    verbs: [],
+    aspect: [],
     wordByKey: new Map(words.map((w) => [`w:${w.el}`, w])),
-    verbByLemma: new Map([grafo, eimai].map((v) => [v.lemma, v])),
+    verbByLemma: new Map(),
     wordOrder: words.map((w) => `w:${w.el}`),
   }
-
-  it('builds the future tenses with θα', () => {
-    expect(tenseForms(grafo, 'fut')[3]).toBe('θα γράψουμε')
-    expect(tenseForms(grafo, 'futc')[0]).toBe('θα γράφω')
-  })
-
-  it('skips tenses that duplicate another tense of the same verb', () => {
-    const all = ['pres', 'aor', 'fut', 'impf', 'futc'] as const
-    expect(distinctTenses(grafo, all)).toEqual([...all])
-    expect(distinctTenses(eimai, all)).toEqual(['pres', 'aor', 'fut'])
-    expect(verbOrder([grafo, eimai], ['aor', 'impf'])).toEqual(['v:γράφω:aor', 'v:γράφω:impf', 'v:είμαι:aor'])
-    // a tense is only a duplicate of another ENABLED tense
-    expect(distinctTenses(eimai, ['pres', 'impf'])).toEqual(['pres', 'impf'])
-    expect(distinctTenses(eimai, ['futc'])).toEqual(['futc'])
-  })
-
-  it('makes verb cards with four distinct options and exactly one correct', () => {
-    for (const key of verbOrder([grafo, eimai], ['pres', 'aor', 'fut', 'impf', 'futc'])) {
-      for (let i = 0; i < 30; i++) {
-        const card = buildVerbCard(content, key)
-        expect(card.options).toHaveLength(4)
-        expect(new Set(card.options.map((o) => o.text)).size).toBe(4)
-        expect(card.options.filter((o) => o.correct).map((o) => o.text)).toEqual([card.forms[card.person]])
-      }
-    }
-  })
 
   it('makes gap and reverse word cards with one correct option', () => {
     const gap = buildWordCard(content, 'w:το σπίτι', 0)

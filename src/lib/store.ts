@@ -333,6 +333,12 @@ export function answer(key: string, correct: boolean) {
   commit({ ...withItem(state, key, applyAnswer(state.items[key], correct, today)), logs, days: sumDays(logs) })
 }
 
+/** Adds starting levels for items that have no progress yet; never changes existing ones. */
+export function seed(entries: Record<string, ItemState>) {
+  const fresh = Object.entries(entries).filter(([k]) => !state.items[k] && !state.gone[k])
+  if (fresh.length) commit({ ...state, items: { ...state.items, ...Object.fromEntries(fresh) } })
+}
+
 export function setKnown(key: string, known: boolean) {
   const today = dayNumber()
   const prev = state.items[key]

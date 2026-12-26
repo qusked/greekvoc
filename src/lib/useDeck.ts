@@ -47,7 +47,7 @@ export function useDeck<C extends Card>(order: readonly string[], build: (key: s
       if (!card || picked !== null) return
       const correct = card.options[i].correct
       answer(card.key, correct)
-      session.current = recordAnswer(session.current, card.key, correct)
+      session.current = recordAnswer(session.current, card.key, correct, state.kind === 'new')
       navigator.vibrate?.(correct ? 12 : [30, 50, 30])
       setState((s) => ({ ...s, picked: i }))
     },
