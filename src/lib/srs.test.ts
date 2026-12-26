@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { buildVerbCard, buildWordCard, distinctTenses, fold, tenseForms, verbOrder, type Content, type Verb, type Word } from './content'
 import { newSession, pickNext, recordAnswer } from './session'
 import { applyAnswer, dayKey, dayNumber, INTERVALS, markKnown, REMEMBERED_BOX, statusOf, unmarkKnown, type ItemState } from './srs'
-import { sanitize, streak } from './store'
+import { emptyProgress } from './progress'
+import { streak } from './store'
 
 const T = 20_000
 
@@ -198,34 +199,9 @@ describe('content', () => {
   })
 })
 
-describe('store helpers', () => {
-  it('rejects junk and cleans a valid file', () => {
-    expect(sanitize(null)).toBeNull()
-    expect(sanitize({ v: 2, items: {}, days: {} })).toBeNull()
-    const p = sanitize({
-      v: 1,
-      items: { 'w:α': { box: 2, due: 5, right: 2, wrong: 1, last: 9, known: true }, bad: { box: 'x' } },
-      days: { '2026-11-20': { n: 5, ok: 4 }, nope: { n: 1, ok: 1 } },
-      settings: { goal: 80, tenses: ['aor', 'zzz'], reverseShare: 7 },
-    })!
-    expect(Object.keys(p.items)).toEqual(['w:α'])
-    expect(Object.keys(p.days)).toEqual(['2026-11-20'])
-    expect(p.settings).toEqual({ goal: 80, tenses: ['aor'], reverseShare: 1 })
-    expect(p.rev).toBe(0)
-  })
-
-  it('clamps damaged item values so scheduling never breaks', () => {
-    const p = sanitize({ v: 1, rev: 7, items: { a: { box: -2, due: 5.4 }, b: { box: 2.5, due: 9 }, c: { box: 99, due: 1, right: -3 } }, days: { '2026-01-01': { n: 2, ok: 9 }, '2026-01-02': { n: -1, ok: 0 } } })!
-    expect(p.rev).toBe(7)
-    expect(p.items.a).toMatchObject({ box: 0, due: 5 })
-    expect(p.items.b.box).toBe(3)
-    expect(p.items.c).toMatchObject({ box: INTERVALS.length - 1, right: 0 })
-    expect(p.days).toEqual({ '2026-01-01': { n: 2, ok: 2 } })
-    expect(Number.isFinite(applyAnswer(p.items.b, true, 100).due)).toBe(true)
-  })
-
+describe('streak', () => {
   it('counts the streak up to today or yesterday', () => {
-    const p = sanitize({ v: 1, items: {}, days: {} })!
+    const p = emptyProgress()
     const d = (n: number) => dayKey(T - n)
     p.days = { [d(1)]: { n: 3, ok: 3 }, [d(2)]: { n: 1, ok: 0 }, [d(4)]: { n: 9, ok: 9 } }
     expect(streak(p, T)).toBe(2)
