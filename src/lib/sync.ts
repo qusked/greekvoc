@@ -230,7 +230,8 @@ export async function connect(repoInput: string, token: string): Promise<void> {
   const cfg: Config = { repo, token: clean, lastOk: 0 }
   await checkRepo(cfg)
   // Only remembered once a full round has worked, so "connected" always means the copy exists.
-  await exchange(cfg, getProgress, joinRemote)
+  // The same repository with a new key is not a first contact: a reset made since then still counts.
+  await exchange(cfg, getProgress, readConfig()?.repo.toLowerCase() === repo.toLowerCase() ? mergeRemote : joinRemote)
   const lastOk = Date.now()
   saveConfig({ ...cfg, lastOk })
   setStatus({ repo, lastOk, error: null })
@@ -242,6 +243,31 @@ export function disconnect() {
   saveConfig(null)
   setStatus({ repo: null, lastOk: 0, error: null })
 }
+
+const LS_REMIND = 'greek-learner-v2-remind'
+const REMIND_AGAIN = 14 * 86_400_000
+
+/** Without an online copy the learner is reminded now and then, until one is connected. */
+export function shouldRemind(s: SyncStatus, now = Date.now()): boolean {
+  if (s.repo !== null) return false
+  try {
+    return now - (Number(localStorage.getItem(LS_REMIND)) || 0) > REMIND_AGAIN
+  } catch {
+    return false
+  }
+}
+
+export function remindLater() {
+  try {
+    localStorage.setItem(LS_REMIND, String(Date.now()))
+  } catch {
+    /* then it simply asks again next time */
+  }
+  setStatus({})
+}
+
+/** Problems that only a new key or another repository can solve. */
+export const needsNewKey = (e: SyncError | null) => e === 'token' || e === 'repo' || e === 'readonly'
 
 const STALE = 3 * 86_400_000
 

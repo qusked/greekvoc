@@ -234,6 +234,22 @@ function newer(a: ItemState, b: ItemState): ItemState {
   return stable(a) >= stable(b) ? a : b
 }
 
+const answers = (s: ItemState) => s.right + s.wrong
+
+/**
+ * An item practised separately in two histories that have never met. When the later record was started over (it has
+ * fewer answers, or lost its "I know this") and holds no mistake, it says nothing against the older, higher level, which
+ * then stays.
+ */
+function rejoin(a: ItemState, b: ItemState): ItemState {
+  const late = newer(a, b)
+  const old = late === a ? b : a
+  const startedOver = answers(late) < answers(old) || (old.known && !late.known)
+  if (late.wrong > 0 || !startedOver || late.box >= old.box) return late
+  // Stamped as the latest change, so that no later merge brings the started-over record back.
+  return { ...old, last: Math.max(late.last, old.last), at: changedAt(late) + 1 }
+}
+
 /** The part of a discarded history that happened after the reset, e.g. on a phone that was offline. */
 function since(p: Progress, epoch: number): Progress {
   const day = dayKey(dayNumber(new Date(epoch)))
@@ -255,7 +271,9 @@ function since(p: Progress, epoch: number): Progress {
  * Combines two copies. The order does not matter and repeating it changes nothing.
  * Per item the later change wins; per device and day the higher count wins.
  */
-export function merge(a: Progress, b: Progress): Progress {
+export const merge = (a: Progress, b: Progress): Progress => combine(a, b, newer)
+
+function combine(a: Progress, b: Progress, pick: typeof newer): Progress {
   if (a.epoch < b.epoch) a = since(a, b.epoch)
   else if (b.epoch < a.epoch) b = since(b, a.epoch)
 
@@ -263,7 +281,7 @@ export function merge(a: Progress, b: Progress): Progress {
   for (const [k, t] of Object.entries(b.gone)) gone[k] = Math.max(gone[k] ?? 0, t)
 
   const items: Record<string, ItemState> = { ...a.items }
-  for (const [k, s] of Object.entries(b.items)) items[k] = items[k] ? newer(items[k], s) : s
+  for (const [k, s] of Object.entries(b.items)) items[k] = items[k] ? pick(items[k], s) : s
   for (const [k, t] of Object.entries(gone)) {
     if (!items[k]) continue
     if (changedAt(items[k]) > t) delete gone[k]
@@ -285,10 +303,13 @@ export function merge(a: Progress, b: Progress): Progress {
   return { ...other, ...main, items, gone, logs, days: sumDays(logs) }
 }
 
-/** Joins two histories that have never met, keeping everything: a reset in one says nothing about the other. */
+/** Joins two histories that have never met, keeping everything: a reset of all progress in one says nothing about the other. */
 export function union(a: Progress, b: Progress): Progress {
   const epoch = Math.max(a.epoch, b.epoch)
-  return merge({ ...a, epoch }, { ...b, epoch })
+  // A word that was reset on purpose since then stays reset, also when it has been answered again.
+  const reset = (k: string, s: ItemState) => [a, b].some((p) => (p.gone[k] ?? 0) >= changedAt(s) || (p.items[k]?.reset ?? 0) >= changedAt(s))
+  const kept = (p: Progress): Progress => ({ ...p, epoch, items: Object.fromEntries(Object.entries(p.items).filter(([k, s]) => !reset(k, s))) })
+  return combine(kept(a), kept(b), rejoin)
 }
 
 /** An epoch later than everything in `p`, even items stamped while the device clock was ahead. */

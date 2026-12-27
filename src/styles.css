@@ -5,13 +5,13 @@
   --surface-2: #efeadf;
   --line: #e2dccd;
   --ink: #1b2632;
-  --muted: #667281;
+  --muted: #5c6775;
   --primary: #1d5fb0;
   --primary-ink: #ffffff;
   --primary-soft: #dde9f7;
-  --success: #238457;
+  --success: #1d7a4f;
   --success-soft: #dff2e7;
-  --error: #c5412b;
+  --error: #b93a25;
   --error-soft: #fbe4de;
   --gold: #d99a1c;
   --gold-soft: #f8ecd0;
@@ -493,6 +493,12 @@ mark.gap.filled.bad {
   flex-direction: column;
   justify-content: flex-end;
   gap: 9px;
+}
+
+.actions:not(.show) {
+  /* only keeps the space: on a long card it must not cover the last option */
+  position: static;
+  background: none;
 }
 
 .actions.show {
@@ -1473,6 +1479,25 @@ dd {
   color: var(--ink);
 }
 
+.remind {
+  display: flex;
+  padding: 0;
+}
+
+.remind button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+}
+
+.remind button:first-child {
+  flex: 1;
+  text-align: left;
+}
+
+.setting-buttons > .confirm,
 .snapshots .confirm {
   flex: 1;
 }
@@ -1492,11 +1517,7 @@ dd {
   overflow-wrap: anywhere;
 }
 
-.dot {
-  flex: none;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
+.dot.ok {
   background: var(--success);
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SETTINGS, emptyProgress, expiredSnapshots, merge, parse, parseText, serialize, sumDays, type Progress } from './progress'
+import { DEFAULT_SETTINGS, emptyProgress, expiredSnapshots, merge, parse, parseText, serialize, sumDays, union, type Progress } from './progress'
 import { applyAnswer, INTERVALS, type ItemState } from './srs'
 
 const ok = (raw: unknown): Progress => {
@@ -158,5 +158,41 @@ describe('snapshots', () => {
     expect(ids.length).toBe(12)
     const age = (Date.parse(ids.at(-1)!.slice(2)) - Date.parse(ids[0].slice(2))) / 86_400_000
     expect(age).toBeGreaterThanOrEqual(27)
+  })
+})
+
+describe('joining separate histories', () => {
+  const old: ItemState = { box: 6, due: 90, right: 9, wrong: 1, last: 100, at: 100 }
+  const p = (items: Progress['items'], gone: Progress['gone'] = {}) => make({ items, gone })
+  const both = (a: Progress, b: Progress) => {
+    const joined = union(a, b)
+    expect(serialize(union(b, a))).toBe(serialize(joined))
+    return joined
+  }
+
+  it('keeps a high level when the word was only started over', () => {
+    const joined = both(p({ a: item(1, 200) }), p({ a: old }))
+    expect(joined.items.a).toMatchObject({ box: 6, due: 90, right: 9, wrong: 1 })
+    // Neither copy brings the low level back afterwards, whichever way it arrives.
+    for (const again of [p({ a: item(1, 200) }), p({ a: old })]) {
+      expect(merge(joined, again).items.a).toEqual(joined.items.a)
+      expect(union(joined, again).items.a).toEqual(joined.items.a)
+    }
+  })
+
+  it('believes a mistake, a longer history and a reset on purpose', () => {
+    const lapse: ItemState = { box: 0, due: 1, right: 0, wrong: 1, last: 200, at: 200 }
+    expect(both(p({ a: lapse }), p({ a: old })).items.a).toEqual(lapse)
+    const longer: ItemState = { ...old, box: 1, right: 12, at: 200 }
+    expect(both(p({ a: longer }), p({ a: old })).items.a).toEqual(longer)
+    expect(both(p({}, { a: 150 }), p({ a: old })).items.a).toBeUndefined()
+    expect(both(p({ a: { ...item(1, 200), reset: 150 } }), p({ a: old })).items.a.box).toBe(1)
+  })
+
+  it('keeps "I know this", which has few answers', () => {
+    for (const right of [0, 1]) {
+      const known: ItemState = { box: 5, due: 135, right, wrong: 0, last: 100, at: 100, known: true }
+      expect(both(p({ a: item(1, 200) }), p({ a: known })).items.a).toMatchObject({ box: 5, due: 135, known: true })
+    }
   })
 })

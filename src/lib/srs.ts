@@ -13,6 +13,8 @@ export interface ItemState {
   last: number
   /** ms timestamp of the last change of any kind; missing in records from version 1 */
   at?: number
+  /** ms timestamp of the last time the learner lowered this item on purpose; older, higher levels no longer count */
+  reset?: number
 }
 
 export type Status = 'new' | 'learning' | 'known'

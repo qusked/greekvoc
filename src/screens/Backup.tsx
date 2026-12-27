@@ -3,11 +3,11 @@ import { saveFile } from '../lib/backup'
 import { parseFile, serialize, totalAnswers, type SnapshotInfo } from '../lib/progress'
 import { dayKey, dayNumber } from '../lib/srs'
 import { getProgress, importProgress, listSnapshots, resetAll, restoreSnapshot, useSaveFailed } from '../lib/store'
-import { connect, disconnect, SyncFailure, syncNow, useSync, type SyncError } from '../lib/sync'
+import { connect, disconnect, needsNewKey, SyncFailure, syncNow, useSync, type SyncError } from '../lib/sync'
 
 const ERROR: Record<SyncError, string> = {
   format: 'Напиши в виде имя-на-GitHub/репозиторий или вставь ссылку на репозиторий.',
-  token: 'Ключ не подходит или его срок истёк. Создай новый и подключи ещё раз.',
+  token: 'Ключ не подходит или его срок истёк. Создай новый ключ и введи его здесь.',
   repo: 'Репозиторий не найден, или у ключа нет к нему доступа.',
   public: 'Этот репозиторий публичный. Сделай его приватным (Private).',
   readonly: 'Ключ не может сохранять. Нужно разрешение Contents: Read and write.',
@@ -26,8 +26,17 @@ function OnlineCopy() {
   const [token, setToken] = useState('')
   const [error, setError] = useState<SyncError | null>(null)
   const [busy, setBusy] = useState(false)
+  const [leaving, setLeaving] = useState(false)
 
-  if (sync.repo) {
+  // The old settings stay until the new key has worked.
+  const renew = () => {
+    setRepo(sync.repo ?? '')
+    setToken('')
+    setError(null)
+    setOpen(true)
+  }
+
+  if (sync.repo && !open) {
     return (
       <>
         <p className="sync-state">
@@ -43,12 +52,37 @@ function OnlineCopy() {
           </p>
         )}
         <div className="setting-buttons">
-          <button className="btn ghost" disabled={sync.busy} onClick={() => syncNow()}>
-            {sync.busy ? 'Αποθήκευση…' : 'Αποθήκευση τώρα'}
-          </button>
-          <button className="btn ghost" onClick={disconnect}>
-            Αποσύνδεση
-          </button>
+          {leaving ? (
+            <div className="confirm">
+              <span>Να σταματήσει το online αντίγραφο; Το κλειδί θα σβηστεί από τη συσκευή.</span>
+              <button
+                className="btn danger"
+                onClick={() => {
+                  setLeaving(false)
+                  disconnect()
+                }}
+              >
+                Ναι, αποσύνδεση
+              </button>
+              <button className="btn ghost" onClick={() => setLeaving(false)}>
+                Άκυρο
+              </button>
+            </div>
+          ) : (
+            <>
+              {needsNewKey(sync.error) && (
+                <button className="btn primary" onClick={renew}>
+                  Νέο κλειδί
+                </button>
+              )}
+              <button className="btn ghost" disabled={sync.busy} onClick={() => syncNow()}>
+                {sync.busy ? 'Αποθήκευση…' : 'Αποθήκευση τώρα'}
+              </button>
+              <button className="btn ghost" onClick={() => setLeaving(true)}>
+                Αποσύνδεση
+              </button>
+            </>
+          )}
         </div>
       </>
     )
@@ -64,6 +98,8 @@ function OnlineCopy() {
     } catch (e) {
       if (!(e instanceof SyncFailure)) console.error(e)
       setError(e instanceof SyncFailure ? e.code : 'server')
+      // The field shows only dots, so a new key would be added to the rejected one unnoticed.
+      if (e instanceof SyncFailure && e.code === 'token') setToken('')
     } finally {
       setBusy(false)
     }
@@ -71,9 +107,11 @@ function OnlineCopy() {
 
   return (
     <>
-      <p className="warn" lang="ru">
-        Прогресс хранится только на этом устройстве. Подключи онлайн-копию, чтобы не потерять его вместе с телефоном.
-      </p>
+      {!sync.repo && (
+        <p className="warn" lang="ru">
+          Прогресс хранится только на этом устройстве. Подключи онлайн-копию, чтобы не потерять его вместе с телефоном.
+        </p>
+      )}
       {!open ? (
         <div className="setting-buttons">
           <button className="btn primary" onClick={() => setOpen(true)}>
@@ -89,13 +127,15 @@ function OnlineCopy() {
           }}
         >
           <ol lang="ru">
-            <li>
-              Создай{' '}
-              <a href="https://github.com/new" target="_blank" rel="noreferrer">
-                новый репозиторий
-              </a>
-              : любое имя, обязательно Private.
-            </li>
+            {(!sync.repo || sync.error === 'repo') && (
+              <li>
+                Создай{' '}
+                <a href="https://github.com/new" target="_blank" rel="noreferrer">
+                  новый репозиторий
+                </a>
+                : любое имя, обязательно Private.
+              </li>
+            )}
             <li>
               Открой{' '}
               <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noreferrer">
@@ -208,7 +248,7 @@ export default function Backup() {
   )
 
   return (
-    <div className="card">
+    <div className="card" id="backup">
       <h2>Αντίγραφα ασφαλείας</h2>
       {saveFailed && (
         <p className="warn" role="alert">

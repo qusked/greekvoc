@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildWordCard, fold, type Content, type Word } from './content'
+import { buildWordCard, fold, sharesMeaning, type Content, type Word } from './content'
 import { newSession, pickNext, recordAnswer } from './session'
 import { applyAnswer, dayKey, dayNumber, INTERVALS, markKnown, REMEMBERED_BOX, statusOf, unmarkKnown, type ItemState } from './srs'
 import { emptyProgress } from './progress'
@@ -132,9 +132,24 @@ describe('session', () => {
     }
   })
 
-  it('keeps bringing new items while reviews wait, even when each new item is repeated', () => {
+  it('holds new items back while many reviews wait, and brings them again after', () => {
     const order = Array.from({ length: 200 }, (_, i) => `k${i}`)
     const items = Object.fromEntries(order.slice(0, 100).map((k) => [k, seen(T)]))
+    let s = newSession()
+    const freshAt: number[] = []
+    for (let i = 0; i < 100; i++) {
+      const p = pickNext(order, items, T, s)!
+      if (p.kind === 'new') freshAt.push(i)
+      items[p.key] = seen(T + 1)
+      s = recordAnswer(s, p.key, true, p.kind === 'new')
+    }
+    expect(freshAt[0]).toBeGreaterThan(60)
+    expect(freshAt.length).toBeGreaterThan(5)
+  })
+
+  it('keeps bringing new items while reviews wait, even when each new item is repeated', () => {
+    const order = Array.from({ length: 200 }, (_, i) => `k${i}`)
+    const items = Object.fromEntries(order.slice(0, 25).map((k) => [k, seen(T)]))
     let s = newSession()
     let fresh = 0
     for (let i = 0; i < 40; i++) {
@@ -177,6 +192,20 @@ describe('content', () => {
     expect(rev.options.filter((o) => o.correct).map((o) => o.text)).toEqual(['το σπίτι'])
     // same part of speech is preferred for the wrong options
     expect(rev.options.some((o) => o.text === 'τρέχω')).toBe(false)
+  })
+
+  it('never offers a second right answer to the Russian prompt', () => {
+    const near = [mk('δουλεύω', 'работать', 'verb'), mk('εργάζομαι', 'работать, трудиться', 'verb'), mk('κάνω', 'делать (что-то)', 'verb'), mk('φτιάχνω', 'делать; чинить', 'verb')]
+    expect(sharesMeaning(near[0], near[1])).toBe(true)
+    expect(sharesMeaning(near[2], near[3])).toBe(true)
+    expect(sharesMeaning(near[0], near[2])).toBe(false)
+    const all = [...words, ...near]
+    const c = { ...content, words: all, wordByKey: new Map(all.map((w) => [`w:${w.el}`, w])) }
+    for (let i = 0; i < 50; i++) {
+      const card = buildWordCard(c, 'w:δουλεύω', 1)
+      expect(card.type).toBe('reverse')
+      expect(card.options.map((o) => o.text)).not.toContain('εργάζομαι')
+    }
   })
 
   it('folds accents and final sigma for search', () => {

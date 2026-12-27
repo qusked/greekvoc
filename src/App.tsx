@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { loadContent, type Content } from './lib/content'
 import { saveFile } from './lib/backup'
 import { initStore, LoadError, rawDump, useSaveFailed } from './lib/store'
-import { initSync, needsAttention, useSync } from './lib/sync'
+import { initSync, needsAttention, remindLater, shouldRemind, useSync } from './lib/sync'
 import Learn from './screens/Learn'
 import Practice from './screens/Practice'
 import Stats from './screens/Stats'
@@ -59,7 +60,12 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('practice')
 
   const saveFailed = useSaveFailed()
-  const syncBroken = needsAttention(useSync())
+  const sync = useSync()
+  const syncBroken = needsAttention(sync)
+  const showBackup = () => {
+    flushSync(() => setTab('stats'))
+    document.getElementById('backup')?.scrollIntoView()
+  }
 
   const start = useCallback((force = false) => {
     setError(null)
@@ -87,9 +93,17 @@ export default function App() {
         </p>
       )}
       {syncBroken && !saveFailed && tab !== 'stats' && (
-        <button className="save-alert soft" onClick={() => setTab('stats')}>
+        <button className="save-alert soft" onClick={showBackup}>
           Το online αντίγραφο σταμάτησε. Δες τα Στατιστικά
         </button>
+      )}
+      {shouldRemind(sync) && !saveFailed && tab !== 'stats' && (
+        <div className="save-alert soft remind">
+          <button onClick={showBackup}>Η πρόοδος είναι μόνο σε αυτή τη συσκευή. Σύνδεσε το online αντίγραφο</button>
+          <button onClick={remindLater} aria-label="Αργότερα">
+            ✕
+          </button>
+        </div>
       )}
       <main>
         {/* Quiz screens stay mounted so a card in progress survives switching tabs. */}

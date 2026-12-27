@@ -45,6 +45,7 @@ export const street: Scene = {
     },
     {
       word: 'η πολυκατοικία',
+      accept: ['το κτίριο', 'το κτήριο'],
       box: [3, 15, 98, 171],
       hits: [[0, 10, 98, 178]],
       phrase: 1,

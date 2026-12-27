@@ -1,7 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Actions, DayBar, Empty, KindBadge, Options, Panel, Verdict } from '../components/Quiz'
 import { buildWordCard, type Content, type Phrase, type WordCard } from '../lib/content'
-import { getProgress, setKnown } from '../lib/store'
+import { getProgress } from '../lib/store'
 import { useDeck } from '../lib/useDeck'
 
 export const POS_LABEL: Record<string, string> = {
@@ -34,18 +34,22 @@ export default function Practice({ content }: { content: Content }) {
   const { card, picked, correct } = deck
   const answered = picked !== null
   // Tied to the card's serial, so it clears by itself whenever the card changes.
-  const [revealedFor, setRevealedFor] = useState(-1)
-  const revealed = revealedFor === deck.serial
+  const [toggledFor, setToggledFor] = useState(-1)
+  const toggled = toggledFor === deck.serial
 
-  // A wrong answer shows the explanation straight away; after a right one it is opt-in.
-  const shown = answered && (!correct || revealed)
+  // The explanation opens by itself after a wrong answer and for a new word, which may have been a lucky guess.
+  const shown = answered && (!correct || toggled !== (deck.kind === 'new'))
+  const quiz = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (quiz.current) quiz.current.scrollTop = 0
+  }, [deck.serial])
   const next = deck.next
 
   if (!card) return <Empty>Δεν υπάρχουν λέξεις.</Empty>
   const tone = correct ? 'ok' : 'bad'
 
   return (
-    <section className="quiz">
+    <section className="quiz" ref={quiz}>
       <DayBar />
       <div className="quiz-body" key={deck.serial}>
         <KindBadge kind={deck.kind} extra={POS_LABEL[card.word.pos]} />
@@ -86,11 +90,8 @@ export default function Practice({ content }: { content: Content }) {
         correct={correct}
         revealLabel="Μετάφραση"
         revealed={shown}
-        onReveal={() => setRevealedFor(revealed ? -1 : deck.serial)}
-        onKnown={() => {
-          setKnown(card.key, true)
-          next()
-        }}
+        onReveal={() => setToggledFor(toggled ? -1 : deck.serial)}
+        onKnown={deck.know}
         onNext={next}
       />
     </section>
