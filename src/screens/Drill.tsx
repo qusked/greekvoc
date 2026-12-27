@@ -184,7 +184,7 @@ interface Props<Q> {
   build: Build<Q>
   check: (q: Q, given: string) => Result
   /** wording of the answer fields, and what goes between tiles (whole words: every tile has to be used) */
-  ask: { type: string; tiles: string; glue: string; /** hint for an incomplete answer, which then does not count */ refuse?: (text: string) => string | null }
+  ask: { type: string; tiles: string; glue: string; /** hint for an incomplete answer, which then does not count */ refuse?: (text: string, q: Q) => string | null }
   /** shown once, before the first question of its kind */
   intro: (q: Q) => ReactNode
   /** between the badge and the sentence */
@@ -297,7 +297,7 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
           />
         )}
         {q.mode === 'tiles' && !outcome && <TileAnswer tiles={q.tiles} what={ask.tiles} glue={ask.glue} all={ask.glue !== ''} onSubmit={give} />}
-        {q.mode === 'type' && !outcome && <TypeAnswer what={ask.type} refuse={ask.refuse} onSubmit={give} />}
+        {q.mode === 'type' && !outcome && <TypeAnswer what={ask.type} refuse={(text) => ask.refuse?.(text, q) ?? null} onSubmit={give} />}
       </div>
       {!outcome && q.mode === 'choice' && <div className="actions" aria-hidden />}
       {outcome && (

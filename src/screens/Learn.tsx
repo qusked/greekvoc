@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Content } from '../lib/content'
 import { dayNumber, isDue, statusOf, type ItemState } from '../lib/srs'
 import { getProgress, seed, useProgress } from '../lib/store'
@@ -24,6 +24,9 @@ function counts(keys: readonly string[], items: Record<string, ItemState>, today
   }
   return { known, due, total: keys.length }
 }
+
+/** Drawn once: the pictures are large and the page is redrawn after every answer. */
+const Thumbnail = memo(Picture)
 
 function Bar({ known, total }: { known: number; total: number }) {
   return (
@@ -280,7 +283,7 @@ export default function Learn({ content }: { content: Content }) {
               <li key={scene.id}>
                 <button onClick={() => setView({ at: 'scene', scene })}>
                   <span aria-hidden>
-                    <Picture scene={scene} />
+                    <Thumbnail scene={scene} />
                   </span>
                   <b lang="el">{scene.title}</b>
                   <small>

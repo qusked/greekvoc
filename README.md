@@ -5,7 +5,7 @@ A phone-first web app for daily Greek practice at A2 level: vocabulary in contex
 ## Screens
 
 - **Εξάσκηση**: a Greek sentence with a missing word and four options (sometimes a Russian word to translate into Greek).
-- **Μαθαίνω**: verbs learned as three forms (γράφω, έγραψα, θα γράψω) in families that change the same way, plus endings and "once or often" sentences. Answers step up from choosing to tiles to typing. Pronouns are 14 small decisions (кого or кому, мой or свой, where the word stands) in four groups, with a table of forms and the rules. Picture themes (kitchen and living room) ask you to find an object, choose its name, then write it with the article; at most five new objects per visit.
+- **Μαθαίνω**: verbs learned as three forms (γράφω, έγραψα, θα γράψω) in families that change the same way, plus endings and "once or often" sentences. Answers step up from choosing to tiles to typing. Pronouns are 14 small decisions (кого or кому, мой or свой, where the word stands) in four groups, with a table of forms and the rules. Picture themes (eleven so far, from the kitchen to the beach) ask you to find an object, choose its name, then write it with the article; at most five new objects per visit.
 - **Στατιστικά**: daily goal, streak, remembered words, activity calendar, settings, backups.
 - **Λέξεις**: the whole word list with search, status filters and examples.
 
@@ -25,7 +25,7 @@ npm run build      # production build in dist/
 
 `content/raw` holds the source files: 16 topic sets of words (each word has two gap sentences with three wrong options and Russian translations), three sets of verb conjugation tables, example phrases and extra accepted forms (`extra-verbs.json`), sentences where only one aspect fits (`aspect.json`), and sentences where only one pronoun or word order fits (`pronouns.json`). `npm run content` validates and merges them into `src/data` and writes what it dropped to `content/build-report.txt`.
 
-Picture themes live in `src/scenes`: each object has a drawing, a tap area and a word from the word list, which supplies the translation and example sentences.
+Picture themes live in `src/scenes`: each object has a drawing, a tap area and a word from the word list, which supplies the translation and example sentences. `node scripts/preview-scene.mjs <file> <folder>` draws a theme to PNG files and checks its words and tap areas.
 
 The content was generated and proofread by AI. If you find a mistake, fix it in `content/raw` and run `npm run content`.
 
