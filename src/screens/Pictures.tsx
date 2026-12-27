@@ -1,0 +1,121 @@
+import { useCallback, useState } from 'react'
+import { Alone, Name, Picture, type Mark } from '../components/Picture'
+import type { Content, Word } from '../lib/content'
+import { buildPicture, checkPicture, cropAround, explainArticle, genderOf, isPlural, lacksArticle, russianOf, type Scene, type SceneObject } from '../lib/scenes'
+import type { ItemState } from '../lib/srs'
+import Drill from './Drill'
+
+const ASK = {
+  type: 'ο, η ή το + λέξη',
+  tiles: '',
+  glue: '',
+  refuse: (text: string) => (isPlural(text) ? 'Γράψε τη λέξη στον ενικό: ο, η ή το.' : lacksArticle(text) ? 'Γράψε και το άρθρο: ο, η ή το.' : null),
+}
+
+/** The object in a sentence from the word list. */
+function Example({ word, index = 0 }: { word: Word; index?: number }) {
+  const p = word.phrases[index] ?? word.phrases[0]
+  const [before, after] = p.el.split('___')
+  return (
+    <ul className="phrases">
+      <li>
+        <span lang="el">
+          {before}
+          <b>{p.answer}</b>
+          {after}
+        </span>
+        <small lang="ru">{p.ru}</small>
+      </li>
+    </ul>
+  )
+}
+
+/** Free look around: names on tap, Russian on request. Nothing here counts as an answer. */
+export function Explore({ content, scene }: { content: Content; scene: Scene }) {
+  const [object, setObject] = useState<SceneObject | null>(null)
+  const [russian, setRussian] = useState(false)
+  const marks: Partial<Record<string, Mark>> = object ? { [object.word]: genderOf(object.word) } : {}
+  return (
+    <>
+      <Picture
+        scene={scene}
+        marks={marks}
+        label={(o) => o.word}
+        onTap={(o) => {
+          setRussian(o === object ? !russian : false)
+          setObject(o)
+        }}
+      />
+      <div className="card object-card" aria-live="polite">
+        {object ? (
+          <Name word={object.word}>
+            <button className="btn ghost" onClick={() => setRussian(!russian)} aria-expanded={russian} lang={russian ? 'ru' : 'el'}>
+              {russian ? russianOf(content, object) : 'Μετάφραση'}
+            </button>
+          </Name>
+        ) : (
+          <p className="note" lang="ru">
+            Нажми на любой предмет. Здесь можно просто смотреть, это не проверка.
+          </p>
+        )}
+      </div>
+    </>
+  )
+}
+
+export default function Pictures({ content, scene, order, title, onBack }: { content: Content; scene: Scene; order: readonly string[]; title: string; onBack: () => void }) {
+  const build = useCallback((key: string, items: Readonly<Record<string, ItemState>>) => buildPicture(content, scene, key, items), [content, scene])
+  const ruOf = (el: string) => {
+    const o = scene.objects.find((x) => x.word === el)
+    return o ? russianOf(content, o) : content.wordByKey.get(`w:${el}`)?.ru
+  }
+  return (
+    <Drill
+      order={order}
+      title={title}
+      onBack={onBack}
+      build={build}
+      check={checkPicture}
+      ask={ASK}
+      intro={(q) => (
+        <>
+          <div className="badges">
+            <span className="badge badge-new">Νέα λέξη</span>
+          </div>
+          {q.object.needsRoom ? <Picture scene={scene} view={cropAround(scene, q.object.box)} marks={{ [q.object.word]: genderOf(q.object.word) }} /> : <Alone object={q.object} />}
+          <Name word={q.object.word} />
+          <p className="meaning" lang="ru">
+            {russianOf(content, q.object)}
+          </p>
+        </>
+      )}
+      head={(q) => {
+        if (q.mode === 'find') return null
+        if (q.mode === 'type' && !q.object.needsRoom) return <Alone object={q.object} />
+        return <Picture scene={scene} view={cropAround(scene, q.object.box)} marks={{ [q.object.word]: 'on' }} />
+      }}
+      stage={(q, outcome, answer) => {
+        if (q.mode !== 'find') return null
+        const marks: Partial<Record<string, Mark>> = outcome ? { [outcome.given]: 'bad', [q.object.word]: 'ok' } : {}
+        return <Picture scene={scene} marks={marks} label={(o) => russianOf(content, o)} onTap={(o) => answer(o === q.object ? 'right' : 'wrong', o.word)} />
+      }}
+      explain={(q, outcome) => {
+        const article = q.mode === 'type' && outcome.result === 'wrong' ? explainArticle(q, outcome.given) : null
+        const other = !article && outcome.result === 'wrong' ? ruOf(outcome.given.trim()) : null
+        return (
+          <>
+            {article && <p className="what">{article}</p>}
+            {other && (
+              <p className="note">
+                <span lang="el">{outcome.given}</span>: {other}
+              </p>
+            )}
+            <Name word={q.object.word} />
+            <p lang="ru">{russianOf(content, q.object)}</p>
+            <Example word={q.word} index={q.object.phrase} />
+          </>
+        )
+      }}
+    />
+  )
+}

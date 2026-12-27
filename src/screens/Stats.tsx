@@ -4,6 +4,8 @@ import type { Content } from '../lib/content'
 import { dayKey, dayNumber, isDue, statusOf, type ItemState } from '../lib/srs'
 import { streak, todayLog, updateSettings, useProgress, type Progress } from '../lib/store'
 import { pronounKeys } from '../lib/pronouns'
+import { sceneKeys } from '../lib/scenes'
+import { SCENES } from '../scenes'
 import { allStemKeys, aspectKeys, endingKeys } from '../lib/verbs'
 import Backup from './Backup'
 
@@ -116,8 +118,9 @@ export default function Stats({ content }: { content: Content }) {
     const aspect = tally(aspectKeys(content), p.items, today)
     const endings = tally(endingKeys(), p.items, today)
     const pronouns = tally(pronounKeys(content), p.items, today)
+    const pictures = tally([...new Set(SCENES.flatMap(sceneKeys))], p.items, today)
     const all = Object.values(p.days).reduce((a, d) => ({ n: a.n + d.n, ok: a.ok + d.ok }), { n: 0, ok: 0 })
-    return { words, levels, verbs, aspect, endings, pronouns, all, days: Object.values(p.days).filter((d) => d.n > 0).length }
+    return { words, levels, verbs, aspect, endings, pronouns, pictures, all, days: Object.values(p.days).filter((d) => d.n > 0).length }
   }, [content, p, today])
 
   const log = todayLog(p)
@@ -141,7 +144,7 @@ export default function Stats({ content }: { content: Content }) {
           </div>
           <div>
             <dt>Για επανάληψη</dt>
-            <dd>{s.words.due + s.verbs.due + s.aspect.due + s.endings.due + s.pronouns.due}</dd>
+            <dd>{s.words.due + s.verbs.due + s.aspect.due + s.endings.due + s.pronouns.due + s.pictures.due}</dd>
           </div>
         </dl>
       </div>
@@ -199,6 +202,16 @@ export default function Stats({ content }: { content: Content }) {
         </p>
         <Stack t={s.pronouns} />
         <Legend t={s.pronouns} />
+      </div>
+
+      <div className="card">
+        <h2>Θέματα με εικόνες</h2>
+        <p className="big">
+          {s.pictures.known}
+          <small> / {s.pictures.total} αντικείμενα</small>
+        </p>
+        <Stack t={s.pictures} />
+        <Legend t={s.pictures} />
       </div>
 
       <div className="card">
