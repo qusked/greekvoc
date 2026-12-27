@@ -319,9 +319,8 @@ const stamp = (prev = 0) => Math.max(Date.now(), prev + 1)
 
 function withItem(p: Progress, key: string, item: ItemState): Progress {
   const at = stamp(Math.max(p.items[key] ? changedAt(p.items[key]) : 0, p.gone[key] ?? 0, p.epoch))
-  const gone = { ...p.gone }
-  delete gone[key]
-  return { ...p, items: { ...p.items, [key]: { ...item, at } }, gone }
+  const { [key]: reset, ...gone } = p.gone
+  return { ...p, items: { ...p.items, [key]: { ...item, at, ...(reset === undefined ? {} : { reset }) } }, gone }
 }
 
 export function answer(key: string, correct: boolean) {
@@ -343,7 +342,7 @@ export function setKnown(key: string, known: boolean) {
   const today = dayNumber()
   const prev = state.items[key]
   if (!known && !prev) return
-  commit(withItem(state, key, known ? markKnown(prev, today) : unmarkKnown(prev, today)))
+  commit(withItem(state, key, known ? markKnown(prev, today) : { ...unmarkKnown(prev, today), reset: changedAt(prev) }))
 }
 
 export function resetItem(key: string) {
@@ -430,12 +429,12 @@ export async function restoreSnapshot(id: string): Promise<void> {
   flush()
 }
 
-/** Adds a backup file to the present progress; for each item the later change wins. */
+/** Adds a backup file to the present progress; see `union` for items that are in both. */
 export async function importProgress(file: Progress): Promise<void> {
   await gather()
   await specialSnapshot()
   // The learner chose this file, so an earlier reset must not filter it out.
-  commit(merge(state, { ...file, epoch: state.epoch }))
+  commit(union(state, { ...file, epoch: state.epoch }))
   flush()
 }
 

@@ -16,15 +16,17 @@ export const newSession = (): Session => ({ count: 0, sinceNew: 0, recent: [], r
 
 const RELEARN_GAP = 3
 const RECENT_WINDOW = 4
-/** Every Nth card is a new item even when reviews are waiting. */
+/** Every Nth card is a new item while only a few reviews are waiting. */
 const NEW_EVERY = 4
+/** With this many reviews waiting there are no new items, or the reviews would never catch up. */
+export const MAX_WAITING = 30
 
 export type PickKind = 'relearn' | 'review' | 'new' | 'extra'
 
 /**
  * Chooses the next item.
- * Priority: wrong answers from this session (after a short gap) → due reviews mixed with new
- * items in introduction order → extra practice of the least recently seen items.
+ * Priority: wrong answers from this session (after a short gap) → due reviews, mixed with new
+ * items in introduction order unless too many reviews are waiting → extra practice of the least recently seen items.
  */
 export function pickNext(
   order: readonly string[],
@@ -54,7 +56,7 @@ export function pickNext(
     }
   }
 
-  const wantNew = firstNew !== undefined && (due.length === 0 || session.sinceNew >= NEW_EVERY - 1)
+  const wantNew = firstNew !== undefined && (due.length === 0 || (due.length < MAX_WAITING && session.sinceNew >= NEW_EVERY - 1))
   if (wantNew) return { key: firstNew!, kind: 'new' }
   if (due.length) {
     due.sort((a, b) => items[a].due - items[b].due || items[a].last - items[b].last)

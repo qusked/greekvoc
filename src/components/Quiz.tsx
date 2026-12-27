@@ -132,7 +132,20 @@ export function Panel({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   // On short screens the panel can open below the fold of the scrollable card area.
   useEffect(() => {
-    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    const panel = ref.current
+    const area = panel?.closest<HTMLElement>('.quiz')
+    if (!panel || !area) return
+    const top = area.getBoundingClientRect().top
+    // The buttons stay at the bottom and cover part of the area.
+    const covered = area.querySelector<HTMLElement>('.actions')?.offsetHeight ?? 0
+    const below = panel.getBoundingClientRect().bottom - (top + area.clientHeight - covered)
+    // The sentence that was just answered stays in view, unless something tall, like a picture, lies in between.
+    const prompt = area.querySelector('.prompt')
+    const room = prompt ? prompt.getBoundingClientRect().top - top - 8 : Infinity
+    const start = panel.getBoundingClientRect().top - top - 8
+    const seen = area.clientHeight - covered - (start - room)
+    const by = Math.min(below, seen < 140 ? start : room)
+    if (by > 0) area.scrollBy({ top: by, behavior: 'smooth' })
   }, [])
   return (
     <div className="panel" ref={ref}>

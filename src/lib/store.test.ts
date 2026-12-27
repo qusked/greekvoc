@@ -318,11 +318,29 @@ describe('snapshots, reset and import', () => {
     if (file.kind !== 'ok') throw new Error()
     await app.importProgress(file.progress)
     expect(items(app)).toBe(11)
-    expect(app.getProgress().items['w:0'].box).toBe(1)
+    expect(app.getProgress().items['w:0'].box).toBe(file.progress.items['w:0'].box)
     await app.resetAll()
     await app.importProgress(file.progress)
     await close(app)
     expect(items(await open())).toBe(10)
+  })
+
+  it('does not undo a reset or "not known after all" when an older backup comes back', async () => {
+    const app = await open()
+    for (const k of ['w:a', 'w:b']) {
+      app.answer(k, true)
+      app.setKnown(k, true)
+    }
+    const { parseText, serialize } = await import('./progress')
+    const file = parseText(serialize(app.getProgress()))
+    if (file.kind !== 'ok') throw new Error()
+    app.resetItem('w:a')
+    app.answer('w:a', true)
+    app.setKnown('w:b', false)
+    await app.importProgress(file.progress)
+    expect(app.getProgress().items['w:a']).toMatchObject({ box: 1, right: 1 })
+    expect(app.getProgress().items['w:b'].box).toBe(1)
+    expect(app.getProgress().items['w:b'].known).toBeUndefined()
   })
 
   it('takes one snapshot a day', async () => {

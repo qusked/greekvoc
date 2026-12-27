@@ -11,14 +11,22 @@ createRoot(document.getElementById('root')!).render(
 )
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  // When a new version takes over a page that was running the old one, reload once to pick it up.
+  // A new version that takes over a running page is picked up by one reload, but never in the middle of an exercise:
+  // it waits until the learner comes back after a while. The open page keeps working, as it has loaded everything it needs.
   const hadController = !!navigator.serviceWorker.controller
-  let reloading = false
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!hadController || reloading) return
-    reloading = true
+  const AWAY = 60_000
+  let pending = false
+  let hiddenAt = Infinity
+  const reload = () => {
+    pending = false
     flush()
     location.reload()
+  }
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return
+    // Without the tab bar the app has not started, so there is nothing to interrupt.
+    if (document.querySelector('.tabbar')) pending = true
+    else reload()
   })
   window.addEventListener('load', () => {
     navigator.serviceWorker
@@ -26,7 +34,9 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       .then((reg) => {
         // A home-screen app is resumed, not reloaded, so check for updates whenever it comes back.
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') reg.update().catch(() => {})
+          if (document.visibilityState !== 'visible') hiddenAt = Date.now()
+          else if (pending && Date.now() - hiddenAt > AWAY) reload()
+          else reg.update().catch(() => {})
         })
       })
       .catch((e) => console.error('service worker', e))

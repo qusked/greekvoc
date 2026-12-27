@@ -203,13 +203,20 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
   /** Focus has to move inside the tap itself: only then does the iPhone keyboard open for the next typed answer. */
   const go = (step: () => void) => {
     flushSync(step)
+    if (quiz.current) quiz.current.scrollTop = 0
     const target = quiz.current?.querySelector<HTMLElement>('.type-answer input') ?? quiz.current?.querySelector<HTMLElement>('.prompt')
     target?.focus({ preventScroll: true })
   }
 
   useEffect(() => {
-    if (outcome) nextButton.current?.focus({ preventScroll: true })
-    else setRevealed(false)
+    if (!outcome) return setRevealed(false)
+    nextButton.current?.focus({ preventScroll: true })
+    // In a picture the right object must not hide behind the buttons that have just appeared.
+    const frame = quiz.current?.querySelector('.frame.ok')
+    const buttons = nextButton.current?.closest('.actions')
+    if (!frame || !buttons) return
+    const by = frame.getBoundingClientRect().bottom - buttons.getBoundingClientRect().top + 8
+    if (by > 0) quiz.current?.scrollBy({ top: by, behavior: 'smooth' })
   }, [outcome])
 
   const header = (

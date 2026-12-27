@@ -134,6 +134,20 @@ export interface WordCard {
 
 const norm = (s: string) => s.trim().toLocaleLowerCase('el')
 
+/** The separate meanings in a translation: "работать, трудиться (где-то)" → работать, трудиться. */
+const senses = (ru: string) =>
+  ru
+    .replace(/\([^)]*\)/g, '')
+    .split(/[,;/]/)
+    .map(norm)
+    .filter(Boolean)
+
+/** True when both words can answer the same Russian prompt, so neither may be a wrong option for the other. */
+export function sharesMeaning(a: Word, b: Word): boolean {
+  const mine = new Set([norm(a.ru), ...senses(a.ru)])
+  return [norm(b.ru), ...senses(b.ru)].some((s) => mine.has(s))
+}
+
 function uniqueOptions(answer: string, wrong: string[], rnd: () => number): Option[] {
   const seen = new Set([norm(answer)])
   const picked: Option[] = [{ text: answer, correct: true }]
@@ -151,12 +165,10 @@ export function buildWordCard(content: Content, key: string, reverseShare: numbe
   const phrase = word.phrases[Math.floor(rnd() * word.phrases.length)]
   if (rnd() < reverseShare) {
     // Russian → Greek: distractors are other dictionary forms, same part of speech, same topic first.
-    const others = shuffle(
-      content.words.filter((w) => w !== word && w.pos === word.pos && norm(w.ru) !== norm(word.ru)),
-      rnd,
-    )
+    const usable = content.words.filter((w) => w !== word && !sharesMeaning(w, word))
+    const others = shuffle(usable.filter((w) => w.pos === word.pos), rnd)
     const ranked = [...others.filter((w) => w.topic === word.topic), ...others.filter((w) => w.topic !== word.topic)]
-    const fallback = shuffle(content.words.filter((w) => w !== word && w.pos !== word.pos), rnd)
+    const fallback = shuffle(usable.filter((w) => w.pos !== word.pos), rnd)
     const options = uniqueOptions(word.el, [...ranked, ...fallback].slice(0, 12).map((w) => w.el), rnd)
     if (options.length === 4) return { type: 'reverse', key, word, phrase, options }
   }
