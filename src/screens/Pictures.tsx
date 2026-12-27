@@ -1,30 +1,33 @@
 import { useCallback, useState } from 'react'
 import { Alone, Name, Picture, type Mark } from '../components/Picture'
 import type { Content, Word } from '../lib/content'
-import { buildPicture, checkPicture, cropAround, explainArticle, isPlural, lacksArticle, russianOf, type Scene, type SceneObject } from '../lib/scenes'
+import { buildPicture, checkPicture, cropAround, explainArticle, isPlural, lacksArticle, russianOf, type PictureQuestion, type Scene, type SceneObject } from '../lib/scenes'
 import type { ItemState } from '../lib/srs'
 import Drill from './Drill'
 
 const ASK = {
-  type: 'ο, η ή το + λέξη',
+  type: 'άρθρο + λέξη',
   tiles: '',
   glue: '',
-  refuse: (text: string) => (isPlural(text) ? 'Γράψε τη λέξη στον ενικό: ο, η ή το.' : lacksArticle(text) ? 'Γράψε και το άρθρο: ο, η ή το.' : null),
+  refuse: (text: string, q: PictureQuestion) =>
+    // Glasses and hair have no singular here: their article is not given away, but it is not refused either.
+    isPlural(text) && !isPlural(q.answer) ? 'Γράψε τη λέξη στον ενικό: ο, η ή το.' : lacksArticle(text) ? 'Γράψε και το άρθρο μαζί με τη λέξη.' : null,
 }
 
-/** The object in a sentence from the word list. */
-function Example({ word, index = 0 }: { word: Word; index?: number }) {
-  const p = word.phrases[index] ?? word.phrases[0]
-  const [before, after] = p.el.split('___')
+/** The object in a sentence that fits the picture. */
+function Example({ word, object }: { word: Word; object: SceneObject }) {
+  const p = word.phrases[object.phrase ?? 0] ?? word.phrases[0]
+  const [el, ru] = object.example ?? [p.el.replace('___', `*${p.answer}*`), p.ru]
+  const [before, answer, after] = el.split('*')
   return (
     <ul className="phrases">
       <li>
         <span lang="el">
           {before}
-          <b>{p.answer}</b>
+          <b>{answer}</b>
           {after}
         </span>
-        <small lang="ru">{p.ru}</small>
+        <small lang="ru">{ru}</small>
       </li>
     </ul>
   )
@@ -112,7 +115,7 @@ export default function Pictures({ content, scenes, order, title, onBack }: { co
             )}
             <Name word={q.object.word} />
             <p lang="ru">{russianOf(content, q.object)}</p>
-            <Example word={q.word} index={q.object.phrase} />
+            <Example word={q.word} object={q.object} />
           </>
         )
       }}

@@ -34,6 +34,8 @@ export interface SceneObject {
   ru?: string
   /** which sentence of the word list fits the drawing; the first one by default */
   phrase?: number
+  /** a sentence of its own, with the *word* marked, and its translation, when neither of the list's fits */
+  example?: readonly [el: string, ru: string]
 }
 
 export interface Scene {
@@ -138,7 +140,7 @@ const split = (s: string): [string, string] => {
 /** The article is part of the word: ask for it instead of counting its absence as a mistake. */
 export const lacksArticle = (given: string) => {
   const [article, noun] = split(given)
-  return !['ο', 'η', 'το'].includes(article) || !noun
+  return !['ο', 'η', 'το', 'οι', 'τα'].includes(article) || !noun
 }
 
 /** Several things of a kind may be drawn, but the word is asked in the singular. */
@@ -158,7 +160,7 @@ const GENDER_RU: Record<Gender, string> = { m: 'мужской род', f: 'же
 export function explainArticle(q: Pick<PictureQuestion, 'accepted'>, given: string): string | null {
   const [article, noun] = split(given)
   const same = q.accepted.find((a) => split(a)[1] === noun)
-  return same && split(same)[0] !== article ? `Слово верное, но это ${GENDER_RU[genderOf(same)]}: ${same}.` : null
+  return same && split(same)[0] !== article ? `Слово верное, но это ${isPlural(same) ? 'множественное число' : GENDER_RU[genderOf(same)]}: ${same}.` : null
 }
 
 // ───────────── views of the drawing ─────────────
@@ -166,7 +168,8 @@ export function explainArticle(q: Pick<PictureQuestion, 'accepted'>, given: stri
 /** The part of the drawing around an object, wide enough to see where it is. */
 export function cropAround(s: Scene, [x, y, w, h]: Box, ratio = 1.55): Box {
   const width = Math.min(s.width, Math.max(190, w * 1.5, (h + 24) * ratio))
-  const height = Math.min(s.height, width / ratio)
+  // Something very tall gets a taller close-up rather than a cut-off one.
+  const height = Math.min(s.height, Math.max(width / ratio, h + 20))
   const at = (centre: number, size: number, max: number) => Math.min(Math.max(0, centre - size / 2), max - size)
   return [at(x + w / 2, width, s.width), at(y + h / 2, height, s.height), width, height]
 }

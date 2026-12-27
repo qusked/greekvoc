@@ -35,6 +35,7 @@ describe.each(SCENES.map((s) => [s.id, s] as const))('scene %s', (_, scene) => {
 
   it('points only to sentences that exist', () => {
     for (const o of scene.objects) expect(content.wordByKey.get(`w:${o.word}`)!.phrases[o.phrase ?? 0], o.word).toBeDefined()
+    for (const o of scene.objects) if (o.example) expect(o.example[0].split('*'), o.word).toHaveLength(3)
   })
 
   it('keeps every close-up inside the drawing with the whole object in it', () => {
@@ -86,7 +87,7 @@ describe('several pictures', () => {
   const shared = objectKey('το τραπέζι')
   it('review a shared thing once, in either picture', () => {
     expect(startedKeys(SCENES, { [shared]: state(1), [objectKey('η γάτα')]: state(1) }).sort()).toEqual([objectKey('η γάτα'), shared].sort())
-    const seen = new Set([0, 0.99].map((x) => buildPicture(content, SCENES, shared, { [shared]: state(0, 0) }, () => x).scene.id))
+    const seen = new Set([0, 0.99].map((x) => buildPicture(content, SCENES.slice(0, 2), shared, { [shared]: state(0, 0) }, () => x).scene.id))
     expect(seen.size).toBe(2)
   })
   it('never offer a name of something inside the frame', () => {
@@ -98,7 +99,7 @@ describe('several pictures', () => {
     expect(offered(living, 'η κιθάρα').has('ο καναπές')).toBe(true)
   })
   it('stay in the picture that was opened', () => {
-    for (const s of SCENES) expect(buildPicture(content, [s], shared, {}, () => 0.99).scene).toBe(s)
+    for (const s of SCENES.filter((x) => sceneKeys(x).includes(shared))) expect(buildPicture(content, [s], shared, {}, () => 0.99).scene).toBe(s)
   })
 })
 
@@ -119,5 +120,11 @@ describe('checking', () => {
   it('explains a wrong article only when the noun is right', () => {
     expect(explainArticle(q, 'η κάδος')).toContain('мужской род: ο κάδος')
     expect(explainArticle(q, 'η καρέκλα')).toBeNull()
+  })
+  it('takes words that have only a plural', () => {
+    const glasses = { accepted: ['τα γυαλιά'] }
+    expect(lacksArticle('τα γυαλιά')).toBe(false)
+    expect(checkPicture(glasses, 'τα γυαλια')).toBe('almost')
+    expect(explainArticle(glasses, 'το γυαλιά')).toContain('множественное число: τα γυαλιά')
   })
 })
