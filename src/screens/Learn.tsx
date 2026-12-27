@@ -4,13 +4,14 @@ import { dayNumber, isDue, statusOf, type ItemState } from '../lib/srs'
 import { getProgress, seed, useProgress } from '../lib/store'
 import { aspectKeys, endingKeys, FAMILIES, familyKeys, mixedOrder, seedItems, stemKeys, type Family } from '../lib/verbs'
 import { groupKeys, PRONOUN_GROUPS, PRONOUN_RULES, PRONOUN_TABLE, pronounKeys } from '../lib/pronouns'
-import { sceneKeys, visitOrder, type Scene } from '../lib/scenes'
+import { Picture } from '../components/Picture'
+import { NEW_PER_VISIT, sceneKeys, startedKeys, visitOrder, type Scene } from '../lib/scenes'
 import { SCENES } from '../scenes'
 import Pictures, { Explore } from './Pictures'
 import Pronouns, { PairLines } from './Pronouns'
 import Trainer, { Phrases, Trio } from './Trainer'
 
-type View = { at: 'home' } | { at: 'families' } | { at: 'family'; family: Family } | { at: 'pronouns' } | { at: 'scene'; scene: Scene } | { at: 'practise'; scene: Scene; order: string[]; back: View } | { at: 'train'; of: 'verbs' | 'pronouns'; id: string; title: string; order: string[]; back: View }
+type View = { at: 'home' } | { at: 'families' } | { at: 'family'; family: Family } | { at: 'pronouns' } | { at: 'scene'; scene: Scene } | { at: 'practise'; scenes: readonly Scene[]; title: string; order: string[]; back: View } | { at: 'train'; of: 'verbs' | 'pronouns'; id: string; title: string; order: string[]; back: View }
 
 const HOME: View = { at: 'home' }
 
@@ -38,13 +39,14 @@ export default function Learn({ content }: { content: Content }) {
   const [view, setView] = useState<View>(HOME)
   const decks = useMemo(() => ({ mixed: mixedOrder(content), aspect: aspectKeys(content), endings: endingKeys(), pronouns: pronounKeys(content) }), [content])
 
-  // The scrolling container stays while the pages inside it change: open each page at its top, the list where it was left.
+  // The scrolling container stays while the pages inside it change: open each page at its top, the home page and the list where they were left.
   const home = useRef<HTMLElement>(null)
   const scroller = useRef<Element | null>(null)
   const listTop = useRef(0)
+  const homeTop = useRef(0)
   useLayoutEffect(() => {
     scroller.current ??= home.current?.closest('.scroll') ?? null
-    if (scroller.current) scroller.current.scrollTop = view.at === 'families' ? listTop.current : 0
+    if (scroller.current) scroller.current.scrollTop = view.at === 'families' ? listTop.current : view.at === 'home' ? homeTop.current : 0
   }, [view])
 
   // Levels from the old verb drill carry over, once per verb; also after a restore or when the online copy arrives.
@@ -59,10 +61,10 @@ export default function Learn({ content }: { content: Content }) {
   }
 
   /** The five new things of a visit are chosen when it starts and stay the same until it ends. */
-  const practise = (scene: Scene, back: View) => () => setView({ at: 'practise', scene, order: visitOrder(scene, getProgress().items), back })
+  const practise = (scene: Scene, back: View) => () => setView({ at: 'practise', scenes: [scene], title: scene.title, order: visitOrder(scene, getProgress().items), back })
 
   if (view.at === 'practise') {
-    return <Pictures key={view.scene.id} content={content} scene={view.scene} order={view.order} title={view.scene.title} onBack={() => setView(view.back)} />
+    return <Pictures content={content} scenes={view.scenes} order={view.order} title={view.title} onBack={() => setView(view.back)} />
   }
 
   if (view.at === 'scene') {
@@ -208,9 +210,11 @@ export default function Learn({ content }: { content: Content }) {
   const aspect = counts(decks.aspect, items, today)
   const endings = counts(decks.endings, items, today)
   const pronouns = counts(decks.pronouns, items, today)
+  const pictures = startedKeys(SCENES, items)
+  const picturesDue = counts(pictures, items, today).due
   const train = (id: string, title: string, order: string[], of: 'verbs' | 'pronouns' = 'verbs') => () => setView({ at: 'train', of, id, title, order, back: HOME })
   return (
-    <section className="page learn" ref={home}>
+    <section className="page learn" ref={home} onClickCapture={() => (homeTop.current = scroller.current?.scrollTop ?? 0)}>
       <h1>Μαθαίνω</h1>
       <div className="card">
         <h2>Ρήματα</h2>
@@ -258,27 +262,37 @@ export default function Learn({ content }: { content: Content }) {
           </button>
         </div>
       </div>
-      {SCENES.map((scene) => {
-        const c = counts(sceneKeys(scene), items, today)
-        return (
-          <div key={scene.id} className="card">
-            <h2>Θέματα με εικόνες: {scene.title}</h2>
-            <p className="note" lang="ru">
-              Найди предмет, выбери название, потом напиши сам. По пять новых слов за раз.
-            </p>
-            <button className="btn primary" onClick={practise(scene, HOME)}>
-              Ξεκίνα{c.due > 0 && <small className="due">{c.due} για επανάληψη</small>}
-            </button>
-            <div className="modes">
-              <button onClick={() => setView({ at: 'scene', scene })}>
-                <b>Δες την εικόνα</b>
-                <small lang="ru">{scene.about}: нажимай и смотри, как что называется</small>
-                <Bar {...c} />
-              </button>
-            </div>
-          </div>
-        )
-      })}
+      <div className="card">
+        <h2>Θέματα με εικόνες</h2>
+        <p className="note" lang="ru">
+          Найди предмет, выбери название, потом напиши сам. По пять новых слов за раз.
+        </p>
+        {/* With only a few things started the same ones would come round and round: those are reviewed in their picture. */}
+        {picturesDue > 0 && pictures.length > NEW_PER_VISIT && (
+          <button className="btn primary" onClick={() => setView({ at: 'practise', scenes: SCENES, title: 'Επανάληψη', order: pictures, back: HOME })}>
+            Επανάληψη<small className="due">{picturesDue}</small>
+          </button>
+        )}
+        <ul className="gallery">
+          {SCENES.map((scene) => {
+            const c = counts(sceneKeys(scene), items, today)
+            return (
+              <li key={scene.id}>
+                <button onClick={() => setView({ at: 'scene', scene })}>
+                  <span aria-hidden>
+                    <Picture scene={scene} />
+                  </span>
+                  <b lang="el">{scene.title}</b>
+                  <small>
+                    <span lang="ru">{scene.about}</span> {c.known}/{c.total}
+                  </small>
+                  <Bar {...c} />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
     </section>
   )
 }

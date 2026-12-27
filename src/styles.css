@@ -1717,3 +1717,33 @@ dd {
   font-weight: 500;
   color: var(--ink);
 }
+
+.gallery {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.gallery button {
+  width: 100%;
+  display: grid;
+  gap: 2px;
+  padding: 6px 6px 12px;
+  text-align: left;
+  border-radius: 14px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.gallery .picture {
+  border-radius: 10px;
+  margin-bottom: 6px;
+  pointer-events: none;
+}
+
+.gallery b,
+.gallery small,
+.gallery .mini-bar {
+  margin-inline: 6px;
+}

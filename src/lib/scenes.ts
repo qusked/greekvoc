@@ -61,6 +61,9 @@ export function visitOrder(s: Scene, items: Readonly<Record<string, ItemState>>)
   return sceneKeys(s).filter((k) => items[k] || fresh++ < NEW_PER_VISIT)
 }
 
+/** Everything already started in any picture; a thing drawn in several of them comes once. */
+export const startedKeys = (scenes: readonly Scene[], items: Readonly<Record<string, ItemState>>) => [...new Set(scenes.flatMap(sceneKeys))].filter((k) => items[k])
+
 export type PictureMode = Exclude<Mode, 'tiles'> | 'find'
 
 export function pictureMode(s: ItemState | undefined, wordKnown: boolean): PictureMode {
@@ -79,6 +82,7 @@ export interface PictureQuestion {
   accepted: readonly string[]
   options: Option[]
   tiles: string[]
+  scene: Scene
   object: SceneObject
   word: Word
   meet: boolean
@@ -88,12 +92,22 @@ export const wordOf = (content: Content, o: SceneObject): Word => content.wordBy
 
 export const russianOf = (content: Content, o: SceneObject) => o.ru ?? wordOf(content, o).ru
 
-export function buildPicture(content: Content, scene: Scene, key: string, items: Readonly<Record<string, ItemState>>, rnd: () => number = Math.random): PictureQuestion {
+const within = ([x, y, w, h]: Box, [fx, fy, fw, fh]: Box) => {
+  const [cx, cy] = [x + w / 2, y + h / 2]
+  return cx > fx && cx < fx + fw && cy > fy && cy < fy + fh && w * h < fw * fh
+}
+
+export function buildPicture(content: Content, scenes: readonly Scene[], key: string, items: Readonly<Record<string, ItemState>>, rnd: () => number = Math.random): PictureQuestion {
+  // The same thing looks different in another room: any of the pictures given may ask for it.
+  const having = scenes.filter((s) => s.objects.some((o) => objectKey(o.word) === key))
+  const scene = having[Math.floor(rnd() * having.length)]
   const object = scene.objects.find((o) => objectKey(o.word) === key)!
   const inWords = items[`w:${object.word}`]
   const mode = pictureMode(items[key], statusOf(inWords) === 'known')
+  // What lies inside the frame could fairly be the answer too: the guitar on the sofa, the table on the rug.
+  const framed = object.frames ?? [object.box]
   const others = shuffle(
-    scene.objects.filter((o) => o !== object && !object.accept?.includes(o.word)),
+    scene.objects.filter((o) => o !== object && !object.accept?.includes(o.word) && !framed.some((f) => within(o.box, f))),
     rnd,
   )
   return {
@@ -106,6 +120,7 @@ export function buildPicture(content: Content, scene: Scene, key: string, items:
     accepted: [object.word, ...(object.accept ?? [])],
     options: mode === 'choice' ? shuffle([{ text: object.word, correct: true }, ...others.slice(0, 3).map((o) => ({ text: o.word, correct: false }))], rnd) : [],
     tiles: [],
+    scene,
     object,
     word: wordOf(content, object),
     // A word never seen in the other exercises is shown before it is asked.

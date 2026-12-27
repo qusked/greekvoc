@@ -1,12 +1,9 @@
 import type { Scene } from '../lib/scenes'
+import { INK, line, thin, WOOD } from './pen'
 
 /** Drawn for this app. Objects are listed from back to front. */
 
-const INK = '#43352b'
-const line = { stroke: INK, strokeWidth: 1.6, strokeLinejoin: 'round', strokeLinecap: 'round' } as const
-const thin = { ...line, strokeWidth: 1.1 } as const
 const STEEL = '#c3ced6'
-const WOOD = '#c98f55'
 const CABINET = '#7fa99b'
 
 const backdrop = (

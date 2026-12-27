@@ -5,7 +5,7 @@ A phone-first web app for daily Greek practice at A2 level: vocabulary in contex
 ## Screens
 
 - **Εξάσκηση**: a Greek sentence with a missing word and four options (sometimes a Russian word to translate into Greek).
-- **Μαθαίνω**: verbs learned as three forms (γράφω, έγραψα, θα γράψω) in families that change the same way, plus endings and "once or often" sentences. Answers step up from choosing to tiles to typing. Pronouns are 14 small decisions (кого or кому, мой or свой, where the word stands) in four groups, with a table of forms and the rules. Picture themes (first one: the kitchen) ask you to find an object, choose its name, then write it with the article; at most five new objects per visit.
+- **Μαθαίνω**: verbs learned as three forms (γράφω, έγραψα, θα γράψω) in families that change the same way, plus endings and "once or often" sentences. Answers step up from choosing to tiles to typing. Pronouns are 14 small decisions (кого or кому, мой or свой, where the word stands) in four groups, with a table of forms and the rules. Picture themes (kitchen and living room) ask you to find an object, choose its name, then write it with the article; at most five new objects per visit.
 - **Στατιστικά**: daily goal, streak, remembered words, activity calendar, settings, backups.
 - **Λέξεις**: the whole word list with search, status filters and examples.
 
