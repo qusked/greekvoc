@@ -1,0 +1,306 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { CheckIcon, DayBar, Empty, KindBadge, Options, Panel } from '../components/Quiz'
+import type { Option } from '../lib/content'
+import { newSession, pickNext, recordAnswer, type PickKind } from '../lib/session'
+import { dayNumber, type ItemState } from '../lib/srs'
+import { answer, getProgress, setKnown } from '../lib/store'
+import { hasLatin, type Mode, type Result } from '../lib/verbs'
+
+/** What every trainer question has in common. */
+export interface Question {
+  key: string
+  mode: Mode
+  /** when it happens, shown before the sentence */
+  cue?: string
+  /** text around the gap */
+  before: string
+  after: string
+  answer: string
+  options: Option[]
+  tiles: string[]
+  /** show the explanation first */
+  meet: boolean
+}
+
+export interface Outcome {
+  result: Result
+  given: string
+  /** tapped option, in choice mode */
+  picked: number | null
+}
+
+interface Card<Q> {
+  q: Q
+  kind: PickKind
+  serial: number
+}
+
+type Build<Q> = (key: string, items: Readonly<Record<string, ItemState>>) => Q
+
+/** Taps this soon after the screen changed belong to the previous screen (double taps). */
+const TAP_GUARD_MS = 300
+
+/** Drives a trainer session. New items come back a few cards later, one step harder. */
+function useDrill<Q extends Question>(order: readonly string[], build: Build<Q>) {
+  const session = useRef(newSession())
+  /** items that come back although they were answered right the first time */
+  const confirming = useRef(new Set<string>())
+  const changed = useRef(0)
+  const draw = useCallback(
+    (serial: number): Card<Q> | null => {
+      const { items } = getProgress()
+      const pick = pickNext(order, items, dayNumber(), session.current)
+      if (!pick) return null
+      const q = build(pick.key, items)
+      const kind = pick.kind === 'relearn' && confirming.current.has(pick.key) ? 'review' : pick.kind
+      return { q, kind, serial }
+    },
+    [build, order],
+  )
+  const [card, setCard] = useState<Card<Q> | null>(() => draw(0))
+  const [met, setMet] = useState(false)
+  const [outcome, setOutcome] = useState<Outcome | null>(null)
+
+  const tooSoon = () => performance.now() - changed.current < TAP_GUARD_MS
+  const touch = () => {
+    changed.current = performance.now()
+  }
+
+  const advance = () => {
+    touch()
+    setCard((c) => draw((c?.serial ?? 0) + 1))
+    setMet(false)
+    setOutcome(null)
+  }
+  const next = () => {
+    if (!tooSoon()) advance()
+  }
+  /** "I know this": the item must not come back in this session either. */
+  const know = () => {
+    if (!card || tooSoon()) return
+    setKnown(card.q.key, true)
+    session.current = { ...session.current, relearn: session.current.relearn.filter((r) => r.key !== card.q.key) }
+    advance()
+  }
+  const meet = () => {
+    if (tooSoon()) return
+    touch()
+    setMet(true)
+  }
+
+  const submit = (o: Outcome) => {
+    if (!card || outcome || tooSoon()) return
+    touch()
+    const correct = o.result !== 'wrong'
+    const isNew = card.kind === 'new'
+    if (isNew && correct) confirming.current.add(card.q.key)
+    else confirming.current.delete(card.q.key)
+    answer(card.q.key, correct)
+    // A first right answer proves little: ask again in this session, without moving the schedule.
+    session.current = recordAnswer(session.current, card.q.key, correct && !isNew, isNew)
+    navigator.vibrate?.(correct ? 12 : [30, 50, 30])
+    setOutcome(o)
+  }
+
+  return { card, met, meet, outcome, submit, next, know }
+}
+
+function TypeAnswer({ what, onSubmit }: { what: string; onSubmit: (text: string) => void }) {
+  const [text, setText] = useState('')
+  const [hint, setHint] = useState('')
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!text.trim()) setHint(`${what}.`)
+    else if (hasLatin(text)) setHint('Άλλαξε το πληκτρολόγιο σε ελληνικά.')
+    else onSubmit(text)
+  }
+  return (
+    <form className="type-answer" onSubmit={submit}>
+      <input
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value)
+          setHint('')
+        }}
+        lang="el"
+        placeholder={what}
+        aria-label={what}
+        aria-describedby="type-hint"
+        autoCapitalize="none"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        enterKeyHint="done"
+      />
+      <p id="type-hint" className="note" aria-live="polite">
+        {hint}
+      </p>
+      <button className="btn primary" type="submit">
+        Έλεγχος
+      </button>
+    </form>
+  )
+}
+
+function TileAnswer({ tiles, what, glue, all, onSubmit }: { tiles: string[]; what: string; glue: string; all: boolean; onSubmit: (text: string) => void }) {
+  const [used, setUsed] = useState<number[]>([])
+  return (
+    <div className="tile-answer">
+      <div className="tile-row built" aria-label="Η απάντησή σου">
+        {used.length === 0 && <span className="note">{what}</span>}
+        {used.map((i) => (
+          <button key={i} className="tile on" lang="el" aria-label={`Βγάλε ${tiles[i]}`} onClick={() => setUsed(used.filter((x) => x !== i))}>
+            {tiles[i]}
+          </button>
+        ))}
+      </div>
+      <div className="tile-row">
+        {tiles.map((t, i) => (
+          <button key={i} className="tile" lang="el" disabled={used.includes(i)} onClick={() => setUsed([...used, i])}>
+            {t}
+          </button>
+        ))}
+      </div>
+      <button className="btn primary" disabled={used.length < (all ? tiles.length : 2)} onClick={() => onSubmit(used.map((i) => tiles[i]).join(glue))}>
+        Έλεγχος
+      </button>
+    </div>
+  )
+}
+
+interface Props<Q> {
+  order: readonly string[]
+  title: string
+  onBack: () => void
+  /** has to stay the same function between renders */
+  build: Build<Q>
+  check: (q: Q, given: string) => Result
+  /** wording of the answer fields, and what goes between tiles (whole words: every tile has to be used) */
+  ask: { type: string; tiles: string; glue: string }
+  /** shown once, before the first question of its kind */
+  intro: (q: Q) => ReactNode
+  /** between the badge and the sentence */
+  head: (q: Q) => ReactNode
+  explain: (q: Q, outcome: Outcome) => ReactNode
+}
+
+export default function Drill<Q extends Question>({ order, title, onBack, build, check, ask, intro, head, explain }: Props<Q>) {
+  const { card, met, meet, outcome, submit, next, know } = useDrill(order, build)
+  const [revealed, setRevealed] = useState(false)
+  const nextButton = useRef<HTMLButtonElement>(null)
+  const quiz = useRef<HTMLElement>(null)
+
+  /** Focus has to move inside the tap itself: only then does the iPhone keyboard open for the next typed answer. */
+  const go = (step: () => void) => {
+    flushSync(step)
+    const target = quiz.current?.querySelector<HTMLElement>('.type-answer input') ?? quiz.current?.querySelector<HTMLElement>('.prompt')
+    target?.focus({ preventScroll: true })
+  }
+
+  useEffect(() => {
+    if (outcome) nextButton.current?.focus({ preventScroll: true })
+    else setRevealed(false)
+  }, [outcome])
+
+  const header = (
+    <header className="trainer-head">
+      <button className="back" onClick={onBack} aria-label="Πίσω">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
+          <path d="m15 5-7 7 7 7" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </button>
+      <h1>{title}</h1>
+    </header>
+  )
+
+  if (!card) {
+    return (
+      <section className="quiz">
+        {header}
+        <Empty>Δεν υπάρχουν ασκήσεις εδώ.</Empty>
+      </section>
+    )
+  }
+
+  const { q, kind, serial } = card
+  if (q.meet && !met) {
+    return (
+      <section className="quiz" key={serial} ref={quiz}>
+        {header}
+        <DayBar />
+        <div className="quiz-body">{intro(q)}</div>
+        <div className="actions show">
+          <button className="btn primary" onClick={() => go(meet)}>
+            Πάμε!
+          </button>
+        </div>
+      </section>
+    )
+  }
+
+  const correct = outcome !== null && outcome.result !== 'wrong'
+  const shown = outcome !== null && (!correct || revealed)
+  const give = (given: string) => submit({ result: check(q, given), given, picked: null })
+
+  return (
+    <section className="quiz" ref={quiz}>
+      {header}
+      <DayBar />
+      <div className={`quiz-body${q.mode === 'type' && !outcome ? ' compact' : ''}`} key={serial}>
+        <KindBadge kind={kind} />
+        {head(q)}
+        <p className="prompt" lang="el" tabIndex={-1}>
+          {q.cue && <span className="cue">{q.cue[0].toLocaleUpperCase('el') + q.cue.slice(1)}:</span>}
+          {q.before}
+          {outcome ? <mark className={`gap filled ${correct ? 'ok' : 'bad'}`}>{q.answer}</mark> : <span className="gap" aria-label="κενό" />}
+          {q.after}
+        </p>
+        {outcome && (
+          <div className={`verdict show ${correct ? 'ok' : 'bad'}`} role="status">
+            {outcome.result === 'right' ? 'Σωστά!' : outcome.result === 'almost' ? 'Σχεδόν! Πρόσεξε τον τόνο.' : 'Λάθος'}
+          </div>
+        )}
+        {outcome && outcome.picked === null && outcome.result !== 'right' && (
+          <p className="yours">
+            Η απάντησή σου: <b lang="el">{outcome.given.trim()}</b>
+          </p>
+        )}
+        {shown && <Panel>{explain(q, outcome)}</Panel>}
+      </div>
+      <div className="quiz-foot" key={`foot-${serial}`}>
+        {q.mode === 'choice' && (
+          <Options
+            grid={q.options.every((o) => o.text.length <= 12)}
+            options={q.options}
+            picked={outcome?.picked ?? null}
+            onPick={(i) => submit({ result: q.options[i].correct ? 'right' : 'wrong', given: q.options[i].text, picked: i })}
+          />
+        )}
+        {q.mode === 'tiles' && !outcome && <TileAnswer tiles={q.tiles} what={ask.tiles} glue={ask.glue} all={ask.glue !== ''} onSubmit={give} />}
+        {q.mode === 'type' && !outcome && <TypeAnswer what={ask.type} onSubmit={give} />}
+      </div>
+      {!outcome && q.mode === 'choice' && <div className="actions" aria-hidden />}
+      {outcome && (
+        <div className="actions show">
+          {correct && (
+            <div className="actions-row">
+              <button className="btn ghost" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>
+                Εξήγηση
+              </button>
+              <button
+                className="btn ghost"
+                onClick={() => go(know)}
+              >
+                <CheckIcon /> Το ξέρω
+              </button>
+            </div>
+          )}
+          <button className="btn primary" ref={nextButton} onClick={() => go(next)}>
+            Συνέχεια
+          </button>
+        </div>
+      )}
+    </section>
+  )
+}

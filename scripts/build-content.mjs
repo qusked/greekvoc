@@ -181,6 +181,31 @@ for (const x of readObject('aspect.json') ?? []) {
   else aspect.push({ skill: x.skill, el: norm(x.el), lemma: x.lemma, person: x.person, answer: x.answer, other: x.other, ru: norm(x.ru), why: norm(x.why) })
 }
 
+// ───────────── pronoun trainer ─────────────
+
+const ORDER_SKILLS = ['order', 'imp', 'two']
+const PRONOUN_SKILLS = new Set(['obj', 'io', 'verb', 'strong', 'which', 'poss', 'dikos', 'self', 'mai', 'indef', 'rel', ...ORDER_SKILLS])
+// Moving the pronoun also removes the second accent (Περίμενέ με), so accents are ignored here.
+const wordsOf = (s) => lower(s).normalize('NFD').replace(/\u0301/g, '').split(' ').sort().join(' ')
+const pronouns = []
+for (const x of readObject('pronouns.json') ?? []) {
+  const texts = [x.answer, ...(x.wrong ?? []), ...(x.accept ?? [])]
+  const inOrder = ORDER_SKILLS.includes(x.skill)
+  const err =
+    !PRONOUN_SKILLS.has(x.skill) ? 'unknown skill'
+    : x.el.split('___').length !== 2 || (x.el.startsWith('___') && !inOrder) ? 'needs one gap, not at the start'
+    : !(x.wrong?.length >= 1 && x.wrong.length <= 3) ? 'needs one to three wrong options'
+    : texts.some((s) => typeof s !== 'string' || !s.trim()) ? 'empty option'
+    : new Set(texts.map(lower)).size !== texts.length ? 'the same option twice'
+    : inOrder && [...x.wrong, ...(x.accept ?? [])].some((s) => wordsOf(s) !== wordsOf(x.answer)) ? 'word order options must use the same words'
+    : [x.el, ...texts].some((s) => LATIN_LOOKALIKE.test(s)) ? 'latin letters in Greek text'
+    : !CYRILLIC.test(x.ru) || !CYRILLIC.test(x.why) ? 'Russian text missing'
+    : null
+  if (err) note(`pronouns.json «${x.el}»`, `dropped: ${err}`)
+  else pronouns.push({ skill: x.skill, el: norm(x.el), answer: norm(x.answer), wrong: x.wrong.map(norm), ...(x.accept?.length ? { accept: x.accept.map(norm) } : {}), ru: norm(x.ru), why: norm(x.why) })
+}
+
+writeFileSync(join(OUT, 'pronouns.json'), JSON.stringify(pronouns))
 writeFileSync(join(OUT, 'aspect.json'), JSON.stringify(aspect))
 writeFileSync(join(OUT, 'words.json'), JSON.stringify(words))
 writeFileSync(join(OUT, 'verbs.json'), JSON.stringify(verbs))
@@ -191,9 +216,9 @@ console.log(`words: ${words.length} kept of ${rawCount} raw, ${words.reduce((a, 
 console.log(`  levels: ${count(words, 'level')}`)
 console.log(`  topics: ${count(words, 'topic')}`)
 console.log(`  pos:    ${count(words, 'pos')}`)
-console.log(`verbs: ${verbs.length}, ${verbs.filter((v) => v.past && v.fut).length} with phrases; ${aspect.length} aspect sentences`)
+console.log(`verbs: ${verbs.length}, ${verbs.filter((v) => v.past && v.fut).length} with phrases; ${aspect.length} aspect sentences; ${pronouns.length} pronoun sentences`)
 console.log(`${problems.length} notes written to content/build-report.txt`)
-if (words.length < 100 || verbs.length < 10 || aspect.length < 90) {
+if (words.length < 100 || verbs.length < 10 || aspect.length < 90 || pronouns.length < 120) {
   console.error('content looks incomplete, refusing to build')
   process.exit(1)
 }

@@ -56,10 +56,25 @@ export interface AspectItem {
   why: string
 }
 
+export type PronounSkill = 'obj' | 'io' | 'verb' | 'strong' | 'which' | 'poss' | 'dikos' | 'self' | 'mai' | 'order' | 'imp' | 'two' | 'indef' | 'rel'
+
+/** A sentence in which only one pronoun, or one word order, fits. */
+export interface PronounItem {
+  skill: PronounSkill
+  el: string
+  answer: string
+  wrong: string[]
+  /** other answers that are just as right */
+  accept?: string[]
+  ru: string
+  why: string
+}
+
 export interface Content {
   words: Word[]
   verbs: Verb[]
   aspect: AspectItem[]
+  pronouns: PronounItem[]
   wordByKey: Map<string, Word>
   verbByLemma: Map<string, Verb>
   /** word item keys in introduction order */
@@ -69,13 +84,14 @@ export interface Content {
 export const wordKey = (w: Word) => `w:${w.el}`
 
 export async function loadContent(): Promise<Content> {
-  const [w, v, a] = await Promise.all([import('../data/words.json'), import('../data/verbs.json'), import('../data/aspect.json')])
+  const [w, v, a, p] = await Promise.all([import('../data/words.json'), import('../data/verbs.json'), import('../data/aspect.json'), import('../data/pronouns.json')])
   const words = w.default as Word[]
   const verbs = v.default as Verb[]
   return {
     words,
     verbs,
     aspect: a.default as AspectItem[],
+    pronouns: p.default as PronounItem[],
     wordByKey: new Map(words.map((x) => [wordKey(x), x])),
     verbByLemma: new Map(verbs.map((x) => [x.lemma, x])),
     wordOrder: words.map(wordKey),

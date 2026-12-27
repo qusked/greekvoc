@@ -3,6 +3,7 @@ import { FlameIcon } from '../components/Quiz'
 import type { Content } from '../lib/content'
 import { dayKey, dayNumber, isDue, statusOf, type ItemState } from '../lib/srs'
 import { streak, todayLog, updateSettings, useProgress, type Progress } from '../lib/store'
+import { pronounKeys } from '../lib/pronouns'
 import { allStemKeys, aspectKeys, endingKeys } from '../lib/verbs'
 import Backup from './Backup'
 
@@ -114,8 +115,9 @@ export default function Stats({ content }: { content: Content }) {
     const verbs = tally(allStemKeys(content), p.items, today)
     const aspect = tally(aspectKeys(content), p.items, today)
     const endings = tally(endingKeys(), p.items, today)
+    const pronouns = tally(pronounKeys(content), p.items, today)
     const all = Object.values(p.days).reduce((a, d) => ({ n: a.n + d.n, ok: a.ok + d.ok }), { n: 0, ok: 0 })
-    return { words, levels, verbs, aspect, endings, all, days: Object.values(p.days).filter((d) => d.n > 0).length }
+    return { words, levels, verbs, aspect, endings, pronouns, all, days: Object.values(p.days).filter((d) => d.n > 0).length }
   }, [content, p, today])
 
   const log = todayLog(p)
@@ -139,7 +141,7 @@ export default function Stats({ content }: { content: Content }) {
           </div>
           <div>
             <dt>Για επανάληψη</dt>
-            <dd>{s.words.due + s.verbs.due + s.aspect.due + s.endings.due}</dd>
+            <dd>{s.words.due + s.verbs.due + s.aspect.due + s.endings.due + s.pronouns.due}</dd>
           </div>
         </dl>
       </div>
@@ -187,6 +189,16 @@ export default function Stats({ content }: { content: Content }) {
             </div>
           ))}
         </div>
+      </div>
+
+      <div className="card">
+        <h2>Αντωνυμίες</h2>
+        <p className="big">
+          {s.pronouns.known}
+          <small> / {s.pronouns.total} ασκήσεις</small>
+        </p>
+        <Stack t={s.pronouns} />
+        <Legend t={s.pronouns} />
       </div>
 
       <div className="card">

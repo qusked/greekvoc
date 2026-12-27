@@ -8,7 +8,7 @@ import * as V from './verbs'
 
 const verbs = verbData as Verb[]
 const aspect = aspectData as AspectItem[]
-const content: Content = { words: [], verbs, aspect, wordByKey: new Map(), verbByLemma: new Map(verbs.map((v) => [v.lemma, v])), wordOrder: [] }
+const content: Content = { words: [], verbs, aspect, pronouns: [], wordByKey: new Map(), verbByLemma: new Map(verbs.map((v) => [v.lemma, v])), wordOrder: [] }
 const verb = (l: string) => content.verbByLemma.get(l)!
 const at = (box: number, right = 0): ItemState => ({ box, due: 0, right, wrong: 0, last: 1 })
 const FIELDS = ['present', 'aorist', 'imperfect', 'subj'] as const

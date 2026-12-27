@@ -1555,3 +1555,38 @@ dd {
   padding: 8px 0;
   border-top: 1px solid var(--line);
 }
+
+/* ───────── pronoun trainer ───────── */
+
+.meaning {
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+
+.pron-table {
+  width: 100%;
+}
+
+.pron-table th,
+.pron-table td {
+  width: 25%;
+  padding: 6px 4px;
+  text-align: left;
+}
+
+.pron-table thead th {
+  font-size: 0.8rem;
+  vertical-align: bottom;
+}
+
+.pron-rule summary::after {
+  content: '›';
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 1.3rem;
+  transition: transform 0.15s;
+}
+
+.pron-rule[open] summary::after {
+  transform: rotate(90deg);
+}
