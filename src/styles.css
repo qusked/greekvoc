@@ -1655,7 +1655,7 @@ dd {
 }
 
 .frame.on {
-  stroke: #1d5fb0;
+  stroke: #f26a00;
 }
 
 .frame.ok {
@@ -1667,16 +1667,11 @@ dd {
   stroke-dasharray: 7 5;
 }
 
-.frame.m {
-  stroke: #1d5fb0;
-}
-
-.frame.f {
-  stroke: #a8327f;
-}
-
-.frame.n {
-  stroke: #7a5a00;
+/* white edge: keeps the frame visible on objects of a similar colour */
+.frame.halo {
+  stroke: #fff;
+  stroke-width: 8;
+  animation: none;
 }
 
 @keyframes frame-in {
