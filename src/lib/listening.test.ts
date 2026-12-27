@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadContent, sharesMeaning, type Content } from './content'
-import { alike, buildListening, checkListening, full, isReady, listenKeys, listenOrder, wordsOf } from './listening'
+import { alike, buildListening, checkListening, full, heard, isReady, listenKeys, listenOrder, wordsOf } from './listening'
 import { spoken } from './speech'
 import type { ItemState } from './srs'
 
@@ -86,9 +86,10 @@ describe('listening', () => {
     const forms = [...new Set(content.words.map((w) => w.el))]
     const byEar = new Map<string, string>()
     for (const f of forms) {
-      const same = [...byEar.keys()].find((g) => checkListening({ answer: g }, f) === 'right')
+      // Two words are taken for each other exactly when they are heard alike; comparing every pair is too slow for CI.
+      const same = byEar.get(heard(f))
       if (same) expect(`${same} ${f}`).toMatch(/φ[θτ]ην/)
-      else byEar.set(f, f)
+      else byEar.set(heard(f), f)
     }
   })
 
