@@ -1,9 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Alone, Name, Picture, type Mark } from '../components/Picture'
 import type { Content, Word } from '../lib/content'
 import { buildPicture, checkPicture, cropAround, explainArticle, isPlural, lacksArticle, russianOf, type PictureQuestion, type Scene, type SceneObject } from '../lib/scenes'
 import type { ItemState } from '../lib/srs'
-import Drill from './Drill'
+import Drill, { type Spec } from './Drill'
 
 const ASK = {
   type: 'άρθρο + λέξη',
@@ -66,21 +66,20 @@ export function Explore({ content, scene }: { content: Content; scene: Scene }) 
   )
 }
 
-export default function Pictures({ content, scenes, order, title, onBack }: { content: Content; /** where the questions are asked; has to stay the same array */ scenes: readonly Scene[]; order: readonly string[]; title: string; onBack: () => void }) {
+const nameIn = (content: Content, scene: Scene, el: string) => {
+  const o = scene.objects.find((x) => x.word === el)
+  return o ? russianOf(content, o) : content.wordByKey.get(`w:${el}`)?.ru
+}
+
+/** `scenes`: where the questions are asked; has to stay the same array. */
+export function usePictureSpec(content: Content, scenes: readonly Scene[]): Spec<PictureQuestion> {
   const build = useCallback((key: string, items: Readonly<Record<string, ItemState>>) => buildPicture(content, scenes, key, items), [content, scenes])
-  const ruOf = (scene: Scene, el: string) => {
-    const o = scene.objects.find((x) => x.word === el)
-    return o ? russianOf(content, o) : content.wordByKey.get(`w:${el}`)?.ru
-  }
-  return (
-    <Drill
-      order={order}
-      title={title}
-      onBack={onBack}
-      build={build}
-      check={checkPicture}
-      ask={ASK}
-      intro={(q) => (
+  return useMemo(
+    () => ({
+      build,
+      check: checkPicture,
+      ask: ASK,
+      intro: (q) => (
         <>
           <div className="badges">
             <span className="badge badge-new">Νέα λέξη</span>
@@ -91,20 +90,20 @@ export default function Pictures({ content, scenes, order, title, onBack }: { co
             {russianOf(content, q.object)}
           </p>
         </>
-      )}
-      head={(q) => {
+      ),
+      head: (q) => {
         if (q.mode === 'find') return null
         if (q.mode === 'type' && !q.object.needsRoom) return <Alone object={q.object} />
         return <Picture scene={q.scene} view={cropAround(q.scene, q.object.box)} marks={{ [q.object.word]: 'on' }} />
-      }}
-      stage={(q, outcome, answer) => {
+      },
+      stage: (q, outcome, answer) => {
         if (q.mode !== 'find') return null
         const marks: Partial<Record<string, Mark>> = outcome ? { [outcome.given]: 'bad', [q.object.word]: 'ok' } : {}
         return <Picture scene={q.scene} marks={marks} label={(o) => russianOf(content, o)} onTap={(o) => answer(o === q.object ? 'right' : 'wrong', o.word)} />
-      }}
-      explain={(q, outcome) => {
+      },
+      explain: (q, outcome) => {
         const article = q.mode === 'type' && outcome.result === 'wrong' ? explainArticle(q, outcome.given) : null
-        const other = !article && outcome.result === 'wrong' ? ruOf(q.scene, outcome.given.trim()) : null
+        const other = !article && outcome.result === 'wrong' ? nameIn(content, q.scene, outcome.given.trim()) : null
         return (
           <>
             {article && <p className="what">{article}</p>}
@@ -118,7 +117,12 @@ export default function Pictures({ content, scenes, order, title, onBack }: { co
             <Example word={q.word} object={q.object} />
           </>
         )
-      }}
-    />
+      },
+    }),
+    [build, content],
   )
+}
+
+export default function Pictures({ content, scenes, order, title, onBack }: { content: Content; scenes: readonly Scene[]; order: readonly string[]; title: string; onBack: () => void }) {
+  return <Drill {...usePictureSpec(content, scenes)} order={order} title={title} onBack={onBack} />
 }

@@ -1,8 +1,8 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { PERSONS, type Content, type Verb } from '../lib/content'
 import type { ItemState } from '../lib/srs'
 import { ASPECT_RULES, buildQuestion, check, diagnose, markChange, sideField, split, type VerbQuestion } from '../lib/verbs'
-import Drill, { type Outcome } from './Drill'
+import Drill, { type Outcome, type Spec } from './Drill'
 
 /** A form with the part that differs from the present stem in colour. */
 export function Form({ verb, field, person }: { verb: Verb; field: VerbQuestion['field']; person: number }) {
@@ -188,7 +188,7 @@ function Explanation({ q, outcome }: { q: VerbQuestion; outcome: Outcome }) {
 
 const ASK = { type: 'Γράψε το ρήμα', tiles: 'Φτιάξε το ρήμα', glue: '' }
 
-export default function Trainer({ content, order, title, onBack }: { content: Content; order: readonly string[]; title: string; onBack: () => void }) {
+export function useVerbSpec(content: Content): Spec<VerbQuestion> {
   const lastLemma = useRef('')
   /** the last sentence shown per item, so a repeat uses a different one */
   const lastSentence = useRef(new Map<string, string>())
@@ -201,16 +201,13 @@ export default function Trainer({ content, order, title, onBack }: { content: Co
     },
     [content],
   )
-  return (
-    <Drill
-      order={order}
-      title={title}
-      onBack={onBack}
-      build={build}
-      check={(q, given) => check(given, q.accepted)}
-      ask={ASK}
-      intro={(q) => <Meet q={q} />}
-      head={(q) => (
+  return useMemo(
+    () => ({
+      build,
+      check: (q, given) => check(given, q.accepted),
+      ask: ASK,
+      intro: (q) => <Meet q={q} />,
+      head: (q) => (
         <div>
           <p className="verb-lemma small" lang="el">
             {q.verb.lemma}
@@ -220,8 +217,13 @@ export default function Trainer({ content, order, title, onBack }: { content: Co
             {q.verb.ru}
           </p>
         </div>
-      )}
-      explain={(q, outcome) => <Explanation q={q} outcome={outcome} />}
-    />
+      ),
+      explain: (q, outcome) => <Explanation q={q} outcome={outcome} />,
+    }),
+    [build],
   )
+}
+
+export default function Trainer({ content, order, title, onBack }: { content: Content; order: readonly string[]; title: string; onBack: () => void }) {
+  return <Drill {...useVerbSpec(content)} order={order} title={title} onBack={onBack} />
 }

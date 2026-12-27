@@ -14,7 +14,7 @@ export interface Session {
 
 export const newSession = (): Session => ({ count: 0, sinceNew: 0, recent: [], relearn: [] })
 
-const RELEARN_GAP = 3
+export const RELEARN_GAP = 3
 const RECENT_WINDOW = 4
 /** Every Nth card is a new item while only a few reviews are waiting. */
 const NEW_EVERY = 4
