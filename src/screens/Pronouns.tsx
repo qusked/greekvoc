@@ -1,8 +1,8 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import type { Content, PronounSkill } from '../lib/content'
-import { buildPronoun, checkPronoun, explainRole, PRONOUN_RULES } from '../lib/pronouns'
+import { buildPronoun, checkPronoun, explainRole, PRONOUN_RULES, type PronounQuestion } from '../lib/pronouns'
 import type { ItemState } from '../lib/srs'
-import Drill from './Drill'
+import Drill, { type Spec } from './Drill'
 
 const ASK = { type: 'Γράψε τη λέξη', tiles: 'Βάλε τις λέξεις στη σειρά', glue: ' ' }
 
@@ -19,7 +19,7 @@ export function PairLines({ skill }: { skill: PronounSkill }) {
   )
 }
 
-export default function Pronouns({ content, order, title, onBack }: { content: Content; order: readonly string[]; title: string; onBack: () => void }) {
+export function usePronounSpec(content: Content): Spec<PronounQuestion> {
   /** the last sentence shown per item, so a repeat uses a different one */
   const last = useRef(new Map<string, string>())
   const build = useCallback(
@@ -30,15 +30,12 @@ export default function Pronouns({ content, order, title, onBack }: { content: C
     },
     [content],
   )
-  return (
-    <Drill
-      order={order}
-      title={title}
-      onBack={onBack}
-      build={build}
-      check={checkPronoun}
-      ask={ASK}
-      intro={(q) => (
+  return useMemo(
+    () => ({
+      build,
+      check: checkPronoun,
+      ask: ASK,
+      intro: (q) => (
         <>
           <div className="badges">
             <span className="badge badge-new">Νέος κανόνας</span>
@@ -51,13 +48,13 @@ export default function Pronouns({ content, order, title, onBack }: { content: C
           </p>
           <PairLines skill={q.skill} />
         </>
-      )}
-      head={(q) => (
+      ),
+      head: (q) => (
         <p className="meaning" lang="ru">
           {q.sentence.ru}
         </p>
-      )}
-      explain={(q, outcome) => {
+      ),
+      explain: (q, outcome) => {
         const role = outcome.result === 'wrong' ? explainRole(q, outcome.given) : null
         return (
           <>
@@ -68,7 +65,12 @@ export default function Pronouns({ content, order, title, onBack }: { content: C
             {outcome.result === 'wrong' && <PairLines skill={q.skill} />}
           </>
         )
-      }}
-    />
+      },
+    }),
+    [build],
   )
+}
+
+export default function Pronouns({ content, order, title, onBack }: { content: Content; order: readonly string[]; title: string; onBack: () => void }) {
+  return <Drill {...usePronounSpec(content)} order={order} title={title} onBack={onBack} />
 }

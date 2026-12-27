@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Option } from './content'
 import { newSession, pickNext, recordAnswer, type PickKind } from './session'
 import { dayNumber } from './srs'
-import { answer, getProgress, setKnown } from './store'
+import { answer, getProgress, setKnown, useProgress } from './store'
 
 interface Card {
   key: string
@@ -46,6 +46,15 @@ export function useDeck<C extends Card>(order: readonly string[], build: (key: s
   useEffect(() => {
     if (currentKey === undefined || !order.includes(currentKey)) next()
   }, [order, currentKey, next])
+
+  // The same item may be answered in the daily session while this card waits: it would still be called new, or due.
+  const { items } = useProgress()
+  const last = currentKey === undefined ? undefined : items[currentKey]?.last
+  const drawnWith = useRef({ serial: -1, last })
+  useEffect(() => {
+    if (drawnWith.current.serial !== state.serial) drawnWith.current = { serial: state.serial, last }
+    else if (state.picked === null && drawnWith.current.last !== last) next()
+  }, [state.serial, state.picked, last, next])
 
   const choose = useCallback(
     (i: number) => {

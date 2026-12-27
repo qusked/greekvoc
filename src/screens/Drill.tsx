@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { CheckIcon, DayBar, Empty, KindBadge, Options, Panel } from '../components/Quiz'
 import type { Option } from '../lib/content'
-import { newSession, pickNext, recordAnswer, type PickKind } from '../lib/session'
+import { newSession, pickNext, recordAnswer, type PickKind, type Session } from '../lib/session'
 import { dayNumber, type ItemState } from '../lib/srs'
 import { answer, getProgress, setKnown } from '../lib/store'
 import { hasLatin, type Mode, type Result } from '../lib/verbs'
@@ -24,6 +24,12 @@ export interface Question {
   tiles: string[]
   /** show the explanation first */
   meet: boolean
+  /** not explained beforehand: when new, the explanation opens after the first answer */
+  teach?: boolean
+  /** second badge, such as the part of speech */
+  tag?: string
+  /** options one below the other even when they are short */
+  wide?: boolean
 }
 
 export interface Outcome {
@@ -39,13 +45,16 @@ interface Card<Q> {
   serial: number
 }
 
+/** Another way of choosing the next item; null ends the session. Has to stay the same function between renders. */
+type Pick = (items: Readonly<Record<string, ItemState>>, session: Session) => { key: string; kind: PickKind } | null
+
 type Build<Q> = (key: string, items: Readonly<Record<string, ItemState>>) => Q
 
 /** Taps this soon after the screen changed belong to the previous screen (double taps). */
 const TAP_GUARD_MS = 300
 
 /** Drives a trainer session. New items come back a few cards later, one step harder. */
-function useDrill<Q extends Question>(order: readonly string[], build: Build<Q>) {
+function useDrill<Q extends Question>(order: readonly string[], build: Build<Q>, choose?: Pick) {
   const session = useRef(newSession())
   /** items that come back although they were answered right the first time */
   const confirming = useRef(new Set<string>())
@@ -53,13 +62,13 @@ function useDrill<Q extends Question>(order: readonly string[], build: Build<Q>)
   const draw = useCallback(
     (serial: number): Card<Q> | null => {
       const { items } = getProgress()
-      const pick = pickNext(order, items, dayNumber(), session.current)
+      const pick = choose ? choose(items, session.current) : pickNext(order, items, dayNumber(), session.current)
       if (!pick) return null
       const q = build(pick.key, items)
       const kind = pick.kind === 'relearn' && confirming.current.has(pick.key) ? 'review' : pick.kind
       return { q, kind, serial }
     },
-    [build, order],
+    [build, order, choose],
   )
   const [card, setCard] = useState<Card<Q> | null>(() => draw(0))
   const [met, setMet] = useState(false)
@@ -106,7 +115,9 @@ function useDrill<Q extends Question>(order: readonly string[], build: Build<Q>)
     setOutcome(o)
   }
 
-  return { card, met, meet, outcome, submit, next, know }
+  /** will be asked again in this session */
+  const pending = session.current.relearn.map((r) => r.key)
+  return { card, met, meet, outcome, submit, next, know, pending }
 }
 
 function TypeAnswer({ what, refuse, onSubmit }: { what: string; refuse?: (text: string) => string | null; onSubmit: (text: string) => void }) {
@@ -176,15 +187,22 @@ function TileAnswer({ tiles, what, glue, all, onSubmit }: { tiles: string[]; wha
   )
 }
 
-interface Props<Q> {
-  order: readonly string[]
-  title: string
-  onBack: () => void
+interface Ask<Q> {
+  /** wording of the answer fields */
+  type: string
+  tiles: string
+  /** what goes between tiles (whole words: every tile has to be used) */
+  glue: string
+  /** hint for an incomplete answer, which then does not count */
+  refuse?: (text: string, q: Q) => string | null
+}
+
+/** What a trainer brings along: how its questions are made, shown, checked and explained. */
+export interface Spec<Q> {
   /** has to stay the same function between renders */
   build: Build<Q>
   check: (q: Q, given: string) => Result
-  /** wording of the answer fields, and what goes between tiles (whole words: every tile has to be used) */
-  ask: { type: string; tiles: string; glue: string; /** hint for an incomplete answer, which then does not count */ refuse?: (text: string, q: Q) => string | null }
+  ask: Ask<Q>
   /** shown once, before the first question of its kind */
   intro: (q: Q) => ReactNode
   /** between the badge and the sentence */
@@ -194,8 +212,21 @@ interface Props<Q> {
   explain: (q: Q, outcome: Outcome) => ReactNode
 }
 
-export default function Drill<Q extends Question>({ order, title, onBack, build, check, ask, intro, head, stage, explain }: Props<Q>) {
-  const { card, met, meet, outcome, submit, next, know } = useDrill(order, build)
+interface Props<Q> extends Omit<Spec<Q>, 'ask'> {
+  order: readonly string[]
+  title: string
+  onBack: () => void
+  ask: Ask<Q> | ((q: Q) => Ask<Q>)
+  pick?: Pick
+  /** called when `pick` finds nothing more */
+  onEnd?: () => void
+  /** instead of the bar for the daily goal; gets the keys that will be asked again */
+  bar?: (pending: readonly string[]) => ReactNode
+}
+
+export default function Drill<Q extends Question>({ order, title, onBack, build, check, ask: asks, intro, head, stage, explain, pick, onEnd, bar: drawBar }: Props<Q>) {
+  const { card, met, meet, outcome, submit, next, know, pending } = useDrill(order, build, pick)
+  const bar = drawBar ? drawBar(pending) : <DayBar />
   const [revealed, setRevealed] = useState(false)
   const nextButton = useRef<HTMLButtonElement>(null)
   const quiz = useRef<HTMLElement>(null)
@@ -219,6 +250,13 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
     if (by > 0) quiz.current?.scrollBy({ top: by, behavior: 'smooth' })
   }, [outcome])
 
+  const ended = card === null
+  useLayoutEffect(() => {
+    if (ended) onEnd?.()
+    // Only when the session ends, not when the parent is drawn again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ended])
+
   const header = (
     <header className="trainer-head">
       <button className="back" onClick={onBack} aria-label="Πίσω">
@@ -240,11 +278,12 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
   }
 
   const { q, kind, serial } = card
+  const ask = typeof asks === 'function' ? asks(q) : asks
   if (q.meet && !met) {
     return (
       <section className="quiz" key={serial} ref={quiz}>
         {header}
-        <DayBar />
+        {bar}
         <div className="quiz-body">{intro(q)}</div>
         <div className="actions show">
           <button className="btn primary" onClick={() => go(meet)}>
@@ -258,7 +297,8 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
   const correct = outcome !== null && outcome.result !== 'wrong'
   // A picture stays in view after a tap: the verdict moves next to the buttons and the explanation opens on request.
   const find = q.mode === 'find'
-  const shown = outcome !== null && ((!correct && !find) || revealed)
+  const opened = revealed !== (!!q.teach && kind === 'new')
+  const shown = outcome !== null && ((!correct && !find) || opened)
   const give = (given: string) => submit({ result: check(q, given), given, picked: null })
 
   const verdict = outcome && (
@@ -275,9 +315,9 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
   return (
     <section className="quiz" ref={quiz}>
       {header}
-      <DayBar />
+      {bar}
       <div className={`quiz-body${q.mode === 'type' && !outcome ? ' compact' : ''}`} key={serial}>
-        <KindBadge kind={kind} />
+        <KindBadge kind={kind} extra={q.tag} />
         {head(q)}
         <p className="prompt" lang="el" tabIndex={-1}>
           {q.cue && <span className="cue">{q.cue[0].toLocaleUpperCase('el') + q.cue.slice(1)}:</span>}
@@ -297,7 +337,7 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
       <div className="quiz-foot" key={`foot-${serial}`}>
         {q.mode === 'choice' && (
           <Options
-            grid={q.options.every((o) => o.text.length <= 12)}
+            grid={!q.wide && q.options.every((o) => o.text.length <= 12)}
             options={q.options}
             picked={outcome?.picked ?? null}
             onPick={(i) => submit({ result: q.options[i].correct ? 'right' : 'wrong', given: q.options[i].text, picked: i })}
@@ -312,7 +352,7 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
           {find && verdict}
           {(correct || find) && (
             <div className="actions-row">
-              <button className="btn ghost" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>
+              <button className="btn ghost" aria-pressed={opened} onClick={() => setRevealed(!revealed)}>
                 Εξήγηση
               </button>
               {correct && (

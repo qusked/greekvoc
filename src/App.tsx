@@ -7,11 +7,13 @@ import { initSync, needsAttention, remindLater, shouldRemind, useSync } from './
 import Learn from './screens/Learn'
 import Practice from './screens/Practice'
 import Stats from './screens/Stats'
+import Today from './screens/Today'
 import Words from './screens/Words'
 
-type Tab = 'practice' | 'learn' | 'stats' | 'words'
+type Tab = 'today' | 'practice' | 'learn' | 'stats' | 'words'
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
+  { id: 'today', label: 'Σήμερα', icon: 'M7 3v3m10-3v3M5.500 5h13A1.500 1.500 0 0 1 20 6.500v12a1.500 1.500 0 0 1-1.500 1.500h-13A1.500 1.500 0 0 1 4 18.500v-12A1.500 1.500 0 0 1 5.500 5Zm3 8 2.500 2.500 4.500-5' },
   { id: 'practice', label: 'Εξάσκηση', icon: 'M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H12l-4.500 4v-4h-1A2.500 2.500 0 0 1 4 13.500v-7Z' },
   { id: 'learn', label: 'Μαθαίνω', icon: 'M12 5 2.500 9.500 12 14l9.500-4.500L12 5Zm-6 6.500V16c0 1.200 2.700 2.800 6 2.800s6-1.600 6-2.800v-4.500' },
   { id: 'stats', label: 'Στατιστικά', icon: 'M5 20v-7m7 7V4m7 16v-11' },
@@ -57,7 +59,7 @@ function LoadProblem({ reason, onForce }: { reason: keyof typeof PROBLEM; onForc
 export default function App() {
   const [content, setContent] = useState<Content | null>(null)
   const [error, setError] = useState<'other' | LoadError['reason'] | null>(null)
-  const [tab, setTab] = useState<Tab>('practice')
+  const [tab, setTab] = useState<Tab>('today')
 
   const saveFailed = useSaveFailed()
   const sync = useSync()
@@ -107,6 +109,9 @@ export default function App() {
       )}
       <main>
         {/* Quiz screens stay mounted so a card in progress survives switching tabs. */}
+        <div hidden={tab !== 'today'} className="screen scroll">
+          <Today content={content} />
+        </div>
         <div hidden={tab !== 'practice'} className="screen">
           <Practice content={content} />
         </div>
