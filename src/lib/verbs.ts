@@ -541,10 +541,11 @@ export function aspectField(s: AspectItem): Field {
 
 export type Result = 'right' | 'almost' | 'wrong'
 
-const clean = (s: string) =>
+export const clean = (s: string) =>
   s
     .normalize('NFC')
     .toLocaleLowerCase('el')
+    .replace(/[’‘ʼ᾽΄´`]/g, "'")
     .replace(/[.,;!?·…]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

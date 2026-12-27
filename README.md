@@ -1,11 +1,11 @@
 # Ελληνικά A2
 
-A phone-first web app for daily Greek practice at A2 level: vocabulary in context and verb conjugation, with Russian translations. It works offline, installs to the home screen, and keeps progress on the device.
+A phone-first web app for daily Greek practice at A2 level: vocabulary in context, verb conjugation and pronouns, with Russian translations. It works offline, installs to the home screen, and keeps progress on the device.
 
 ## Screens
 
 - **Εξάσκηση**: a Greek sentence with a missing word and four options (sometimes a Russian word to translate into Greek).
-- **Μαθαίνω**: verbs learned as three forms (γράφω, έγραψα, θα γράψω) in families that change the same way, plus endings and "once or often" sentences. Answers step up from choosing to tiles to typing.
+- **Μαθαίνω**: verbs learned as three forms (γράφω, έγραψα, θα γράψω) in families that change the same way, plus endings and "once or often" sentences. Answers step up from choosing to tiles to typing. Pronouns are 14 small decisions (кого or кому, мой or свой, where the word stands) in four groups, with a table of forms and the rules.
 - **Στατιστικά**: daily goal, streak, remembered words, activity calendar, settings, backups.
 - **Λέξεις**: the whole word list with search, status filters and examples.
 
@@ -23,7 +23,7 @@ npm run build      # production build in dist/
 
 ## Content
 
-`content/raw` holds the source files: 16 topic sets of words (each word has two gap sentences with three wrong options and Russian translations) and three sets of verb conjugation tables, example phrases and extra accepted forms (`extra-verbs.json`), and sentences where only one aspect fits (`aspect.json`). `npm run content` validates and merges them into `src/data` and writes what it dropped to `content/build-report.txt`.
+`content/raw` holds the source files: 16 topic sets of words (each word has two gap sentences with three wrong options and Russian translations), three sets of verb conjugation tables, example phrases and extra accepted forms (`extra-verbs.json`), sentences where only one aspect fits (`aspect.json`), and sentences where only one pronoun or word order fits (`pronouns.json`). `npm run content` validates and merges them into `src/data` and writes what it dropped to `content/build-report.txt`.
 
 The content was generated and proofread by AI. If you find a mistake, fix it in `content/raw` and run `npm run content`.
 
@@ -39,4 +39,4 @@ Progress is stored in the browser (IndexedDB, with a localStorage copy) on each 
 - **Online copy**: connect a private GitHub repository on the stats screen. The app keeps `progress.json` there, at most every two minutes while you practise. The access key stays in the browser on that device and is never part of a backup; use a fine-grained token limited to that one repository (Contents: read and write).
 - **Files**: "Εξαγωγή προόδου" and "Εισαγωγή προόδου". An import is merged into the present progress.
 
-Version 1 data (database `greek-learner`, key `greek-learner-progress`) is copied on the first start and never changed. Do not rename existing item keys (`w:<word>`, `v:<lemma>:<tense>` from the old drill, `s:<lemma>[:past|:perf]`, `e:<set>:<person>`, `a:<skill>:<slot>`): progress is attached to them.
+Version 1 data (database `greek-learner`, key `greek-learner-progress`) is copied on the first start and never changed. Do not rename existing item keys (`w:<word>`, `v:<lemma>:<tense>` from the old drill, `s:<lemma>[:past|:perf]`, `e:<set>:<person>`, `a:<skill>:<slot>`, `p:<skill>:<slot>`): progress is attached to them.

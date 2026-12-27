@@ -3,9 +3,11 @@ import type { Content } from '../lib/content'
 import { dayNumber, isDue, statusOf, type ItemState } from '../lib/srs'
 import { getProgress, seed, useProgress } from '../lib/store'
 import { aspectKeys, endingKeys, FAMILIES, familyKeys, mixedOrder, seedItems, stemKeys, type Family } from '../lib/verbs'
+import { groupKeys, PRONOUN_GROUPS, PRONOUN_RULES, PRONOUN_TABLE, pronounKeys } from '../lib/pronouns'
+import Pronouns, { PairLines } from './Pronouns'
 import Trainer, { Phrases, Trio } from './Trainer'
 
-type View = { at: 'home' } | { at: 'families' } | { at: 'family'; family: Family } | { at: 'train'; id: string; title: string; order: string[]; back: View }
+type View = { at: 'home' } | { at: 'families' } | { at: 'family'; family: Family } | { at: 'pronouns' } | { at: 'train'; of: 'verbs' | 'pronouns'; id: string; title: string; order: string[]; back: View }
 
 const HOME: View = { at: 'home' }
 
@@ -31,7 +33,7 @@ export default function Learn({ content }: { content: Content }) {
   const { items } = useProgress()
   const today = dayNumber()
   const [view, setView] = useState<View>(HOME)
-  const decks = useMemo(() => ({ mixed: mixedOrder(content), aspect: aspectKeys(content), endings: endingKeys() }), [content])
+  const decks = useMemo(() => ({ mixed: mixedOrder(content), aspect: aspectKeys(content), endings: endingKeys(), pronouns: pronounKeys(content) }), [content])
 
   // The scrolling container stays while the pages inside it change: open each page at its top, the list where it was left.
   const home = useRef<HTMLElement>(null)
@@ -48,7 +50,67 @@ export default function Learn({ content }: { content: Content }) {
     seed(seedItems(content, p.items, p.gone, dayNumber()))
   }, [content, items])
 
-  if (view.at === 'train') return <Trainer key={view.id} content={content} order={view.order} title={view.title} onBack={() => setView(view.back)} />
+  if (view.at === 'train') {
+    const Screen = view.of === 'verbs' ? Trainer : Pronouns
+    return <Screen key={view.id} content={content} order={view.order} title={view.title} onBack={() => setView(view.back)} />
+  }
+
+  if (view.at === 'pronouns') {
+    return (
+      <section className="page learn">
+        <Head title="Αντωνυμίες" onBack={() => setView(HOME)} />
+        <div className="card">
+          <h2 lang="ru">Какое слово выбрать?</h2>
+          <table className="conj pron-table">
+            <thead lang="ru">
+              <tr>
+                <th scope="col">кто?</th>
+                <th scope="col">кого?</th>
+                <th scope="col">кому? чей?</th>
+                <th scope="col">для кого?</th>
+              </tr>
+            </thead>
+            <tbody lang="el">
+              {PRONOUN_TABLE.map(([who, ...rest]) => (
+                <tr key={who}>
+                  <th scope="row">{who}</th>
+                  {rest.map((f, i) => (
+                    <td key={i}>{f}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {PRONOUN_GROUPS.map((g) => {
+          const order = groupKeys(content, g)
+          const c = counts(order, items, today)
+          return (
+            <div key={g.id} className="card">
+              <h2 lang="el">{g.title}</h2>
+              <p className="note" lang="ru">
+                {g.about} · {c.known}/{c.total}
+              </p>
+              {g.skills.map((s) => (
+                <details key={s} className="verb-row pron-rule">
+                  <summary>
+                    <b lang="el">{PRONOUN_RULES[s].title}</b>
+                  </summary>
+                  <p className="rule" lang="ru">
+                    {PRONOUN_RULES[s].rule}
+                  </p>
+                  <PairLines skill={s} />
+                </details>
+              ))}
+              <button className="btn primary" onClick={() => setView({ at: 'train', of: 'pronouns', id: g.id, title: g.title, order, back: view })}>
+                Εξάσκηση
+              </button>
+            </div>
+          )
+        })}
+      </section>
+    )
+  }
 
   if (view.at === 'families') {
     return (
@@ -92,7 +154,7 @@ export default function Learn({ content }: { content: Content }) {
         <p className="rule" lang="ru">
           {f.hint}
         </p>
-        <button className="btn primary" onClick={() => setView({ at: 'train', id: f.id, title: f.title, order: familyKeys(content, f), back: view })}>
+        <button className="btn primary" onClick={() => setView({ at: 'train', of: 'verbs', id: f.id, title: f.title, order: familyKeys(content, f), back: view })}>
           Εξάσκηση
         </button>
         {lemmas.map((l) => {
@@ -118,7 +180,8 @@ export default function Learn({ content }: { content: Content }) {
   const mixed = counts(decks.mixed, items, today)
   const aspect = counts(decks.aspect, items, today)
   const endings = counts(decks.endings, items, today)
-  const train = (id: string, title: string, order: string[]) => () => setView({ at: 'train', id, title, order, back: HOME })
+  const pronouns = counts(decks.pronouns, items, today)
+  const train = (id: string, title: string, order: string[], of: 'verbs' | 'pronouns' = 'verbs') => () => setView({ at: 'train', of, id, title, order, back: HOME })
   return (
     <section className="page learn" ref={home}>
       <h1>Μαθαίνω</h1>
@@ -152,11 +215,24 @@ export default function Learn({ content }: { content: Content }) {
           </button>
         </div>
       </div>
+      <div className="card">
+        <h2>Αντωνυμίες</h2>
+        <p className="note" lang="ru">
+          Με или μου, мой и свой, себя, и куда это слово поставить.
+        </p>
+        <button className="btn primary" onClick={train('pronouns', 'Αντωνυμίες', decks.pronouns, 'pronouns')}>
+          Ξεκίνα{pronouns.due > 0 && <small className="due">{pronouns.due} για επανάληψη</small>}
+        </button>
+        <div className="modes">
+          <button onClick={() => setView({ at: 'pronouns' })}>
+            <b>Κανόνες και ομάδες</b>
+            <small lang="ru">таблица, правила, отдельные темы</small>
+            <Bar {...pronouns} />
+          </button>
+        </div>
+      </div>
       <div className="card soon">
         <h2>Σύντομα</h2>
-        <p>
-          <b>Αντωνυμίες</b> <span lang="ru">με или μου, свой, себя</span>
-        </p>
         <p>
           <b>Θέματα με εικόνες</b> <span lang="ru">кухня, дом, город</span>
         </p>

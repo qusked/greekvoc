@@ -161,6 +161,7 @@ describe('content', () => {
     words,
     verbs: [],
     aspect: [],
+    pronouns: [],
     wordByKey: new Map(words.map((w) => [`w:${w.el}`, w])),
     verbByLemma: new Map(),
     wordOrder: words.map((w) => `w:${w.el}`),
