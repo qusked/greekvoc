@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Alone, Name, Picture, type Mark } from '../components/Picture'
+import { Speak } from '../components/Sound'
 import type { Content, Word } from '../lib/content'
 import { buildPicture, checkPicture, cropAround, explainArticle, isPlural, lacksArticle, russianOf, type PictureQuestion, type Scene, type SceneObject } from '../lib/scenes'
 import type { ItemState } from '../lib/srs'
@@ -25,7 +26,7 @@ function Example({ word, object }: { word: Word; object: SceneObject }) {
         <span lang="el">
           {before}
           <b>{answer}</b>
-          {after}
+          {after} <Speak text={before + answer + after} small />
         </span>
         <small lang="ru">{ru}</small>
       </li>
@@ -73,7 +74,10 @@ const nameIn = (content: Content, scene: Scene, el: string) => {
 
 /** `scenes`: where the questions are asked; has to stay the same array. */
 export function usePictureSpec(content: Content, scenes: readonly Scene[]): Spec<PictureQuestion> {
-  const build = useCallback((key: string, items: Readonly<Record<string, ItemState>>) => buildPicture(content, scenes, key, items), [content, scenes])
+  const build = useCallback((key: string, items: Readonly<Record<string, ItemState>>) => {
+    const q = buildPicture(content, scenes, key, items)
+    return { ...q, say: q.object.word }
+  }, [content, scenes])
   return useMemo(
     () => ({
       build,

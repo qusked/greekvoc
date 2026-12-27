@@ -3,6 +3,8 @@ import { FlameIcon } from '../components/Quiz'
 import type { Content } from '../lib/content'
 import { dayKey, dayNumber, isDue, statusOf, type ItemState } from '../lib/srs'
 import { streak, todayLog, updateSettings, useProgress, type Progress } from '../lib/store'
+import { listenKeys } from '../lib/listening'
+import { setReadsAloud, useCanSpeak, useReadsAloud } from '../lib/speech'
 import { pronounKeys } from '../lib/pronouns'
 import { sceneKeys } from '../lib/scenes'
 import { SCENES } from '../scenes'
@@ -107,6 +109,8 @@ function Calendar({ p, today }: { p: Progress; today: number }) {
 export default function Stats({ content }: { content: Content }) {
   const p = useProgress()
   const today = dayNumber()
+  const canSpeak = useCanSpeak()
+  const reads = useReadsAloud()
 
   const s = useMemo(() => {
     const words = tally(content.wordOrder, p.items, today)
@@ -119,8 +123,9 @@ export default function Stats({ content }: { content: Content }) {
     const endings = tally(endingKeys(), p.items, today)
     const pronouns = tally(pronounKeys(content), p.items, today)
     const pictures = tally([...new Set(SCENES.flatMap(sceneKeys))], p.items, today)
+    const listening = tally(listenKeys(content), p.items, today)
     const all = Object.values(p.days).reduce((a, d) => ({ n: a.n + d.n, ok: a.ok + d.ok }), { n: 0, ok: 0 })
-    return { words, levels, verbs, aspect, endings, pronouns, pictures, all, days: Object.values(p.days).filter((d) => d.n > 0).length }
+    return { words, levels, verbs, aspect, endings, pronouns, pictures, listening, all, days: Object.values(p.days).filter((d) => d.n > 0).length }
   }, [content, p, today])
 
   const log = todayLog(p)
@@ -144,7 +149,7 @@ export default function Stats({ content }: { content: Content }) {
           </div>
           <div>
             <dt>Για επανάληψη</dt>
-            <dd>{s.words.due + s.verbs.due + s.aspect.due + s.endings.due + s.pronouns.due + s.pictures.due}</dd>
+            <dd>{s.words.due + s.verbs.due + s.aspect.due + s.endings.due + s.pronouns.due + s.pictures.due + (canSpeak ? s.listening.due : 0)}</dd>
           </div>
         </dl>
       </div>
@@ -205,6 +210,16 @@ export default function Stats({ content }: { content: Content }) {
       </div>
 
       <div className="card">
+        <h2>Ακούω</h2>
+        <p className="big">
+          {s.listening.known}
+          <small> / {s.listening.total} λέξεις</small>
+        </p>
+        <Stack t={s.listening} />
+        <Legend t={s.listening} />
+      </div>
+
+      <div className="card">
         <h2>Θέματα με εικόνες</h2>
         <p className="big">
           {s.pictures.known}
@@ -262,6 +277,17 @@ export default function Stats({ content }: { content: Content }) {
             </button>
           </div>
         </div>
+        {canSpeak && (
+          <div className="setting">
+            <span>
+              Διάβασε δυνατά
+              <small lang="ru">читать фразу вслух после каждого ответа</small>
+            </span>
+            <button className="chip" role="switch" aria-checked={reads} aria-label="Διάβασε δυνατά" onClick={() => setReadsAloud(!reads)}>
+              {reads ? 'Ναι' : 'Όχι'}
+            </button>
+          </div>
+        )}
       </div>
 
       <Backup />

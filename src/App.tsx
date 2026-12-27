@@ -4,6 +4,7 @@ import { loadContent, type Content } from './lib/content'
 import { saveFile } from './lib/backup'
 import { initStore, LoadError, rawDump, useSaveFailed } from './lib/store'
 import { initSync, needsAttention, remindLater, shouldRemind, useSync } from './lib/sync'
+import { stop } from './lib/speech'
 import Learn from './screens/Learn'
 import Practice from './screens/Practice'
 import Stats from './screens/Stats'
@@ -60,6 +61,8 @@ export default function App() {
   const [content, setContent] = useState<Content | null>(null)
   const [error, setError] = useState<'other' | LoadError['reason'] | null>(null)
   const [tab, setTab] = useState<Tab>('today')
+  // The screens stay alive when another tab is opened; what they were saying does not.
+  useEffect(() => stop, [tab])
 
   const saveFailed = useSaveFailed()
   const sync = useSync()

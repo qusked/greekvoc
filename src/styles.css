@@ -1777,6 +1777,54 @@ dd {
   color: var(--primary);
 }
 
+.speak.small {
+  position: relative;
+  display: inline-grid;
+  width: 32px;
+  height: 32px;
+  margin: -4px 2px;
+  vertical-align: middle;
+}
+
+/* The tap area is larger than the drawing. */
+.speak.small::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.listen {
+  display: grid;
+  gap: 8px;
+}
+
+.listen-row {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 9px;
+}
+
+.listen-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.link {
+  border: 0;
+  padding: 8px 0;
+  background: none;
+  color: var(--primary);
+  font: inherit;
+  text-decoration: underline;
+}
+
+.chip[aria-checked='true'] {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+
 .tapped {
   margin-left: 8px;
   font-weight: 500;

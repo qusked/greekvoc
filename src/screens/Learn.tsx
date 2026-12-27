@@ -4,14 +4,18 @@ import { dayNumber, isDue, statusOf, type ItemState } from '../lib/srs'
 import { getProgress, seed, useProgress } from '../lib/store'
 import { aspectKeys, endingKeys, FAMILIES, familyKeys, mixedOrder, seedItems, stemKeys, type Family } from '../lib/verbs'
 import { groupKeys, PRONOUN_GROUPS, PRONOUN_RULES, PRONOUN_TABLE, pronounKeys } from '../lib/pronouns'
+import { listenOrder, MIN_LISTEN } from '../lib/listening'
+import { useCanSpeak } from '../lib/speech'
 import { Picture } from '../components/Picture'
 import { NEW_PER_VISIT, sceneKeys, startedKeys, visitOrder, type Scene } from '../lib/scenes'
 import { SCENES } from '../scenes'
+import Listening from './Listening'
 import Pictures, { Explore } from './Pictures'
 import Pronouns, { PairLines } from './Pronouns'
 import Trainer, { Phrases, Trio } from './Trainer'
 
-type View = { at: 'home' } | { at: 'families' } | { at: 'family'; family: Family } | { at: 'pronouns' } | { at: 'scene'; scene: Scene } | { at: 'practise'; scenes: readonly Scene[]; title: string; order: string[]; back: View } | { at: 'train'; of: 'verbs' | 'pronouns'; id: string; title: string; order: string[]; back: View }
+type Trained = 'verbs' | 'pronouns' | 'listening'
+type View = { at: 'home' } | { at: 'families' } | { at: 'family'; family: Family } | { at: 'pronouns' } | { at: 'scene'; scene: Scene } | { at: 'practise'; scenes: readonly Scene[]; title: string; order: string[]; back: View } | { at: 'train'; of: Trained; id: string; title: string; order: string[]; back: View }
 
 const HOME: View = { at: 'home' }
 
@@ -38,6 +42,7 @@ function Bar({ known, total }: { known: number; total: number }) {
 
 export default function Learn({ content }: { content: Content }) {
   const { items } = useProgress()
+  const canSpeak = useCanSpeak()
   const today = dayNumber()
   const [view, setView] = useState<View>(HOME)
   const decks = useMemo(() => ({ mixed: mixedOrder(content), aspect: aspectKeys(content), endings: endingKeys(), pronouns: pronounKeys(content) }), [content])
@@ -59,7 +64,7 @@ export default function Learn({ content }: { content: Content }) {
   }, [content, items])
 
   if (view.at === 'train') {
-    const Screen = view.of === 'verbs' ? Trainer : Pronouns
+    const Screen = { verbs: Trainer, pronouns: Pronouns, listening: Listening }[view.of]
     return <Screen key={view.id} content={content} order={view.order} title={view.title} onBack={() => setView(view.back)} />
   }
 
@@ -213,9 +218,11 @@ export default function Learn({ content }: { content: Content }) {
   const aspect = counts(decks.aspect, items, today)
   const endings = counts(decks.endings, items, today)
   const pronouns = counts(decks.pronouns, items, today)
+  const heard = listenOrder(content, items)
+  const listening = counts(heard, items, today)
   const pictures = startedKeys(SCENES, items)
   const picturesDue = counts(pictures, items, today).due
-  const train = (id: string, title: string, order: string[], of: 'verbs' | 'pronouns' = 'verbs') => () => setView({ at: 'train', of, id, title, order, back: HOME })
+  const train = (id: string, title: string, order: string[], of: Trained = 'verbs') => () => setView({ at: 'train', of, id, title, order, back: HOME })
   return (
     <section className="page learn" ref={home} onClickCapture={() => (homeTop.current = scroller.current?.scrollTop ?? 0)}>
       <h1>Μαθαίνω</h1>
@@ -264,6 +271,21 @@ export default function Learn({ content }: { content: Content }) {
             <Bar {...pronouns} />
           </button>
         </div>
+      </div>
+      <div className="card">
+        <h2>Ακούω</h2>
+        <p className="note" lang="ru">
+          {!canSpeak
+            ? 'На этом устройстве нет греческого голоса, поэтому слушать здесь нельзя.'
+            : heard.length < MIN_LISTEN
+              ? 'Здесь ты услышишь слова, которые уже видел. Сначала начни несколько слов во вкладке «Εξάσκηση».'
+              : 'Знакомые слова на слух: пойми фразу, собери её, потом напиши слово. Без интернета, голосом телефона.'}
+        </p>
+        {canSpeak && heard.length >= MIN_LISTEN && (
+          <button className="btn primary" onClick={train('listening', 'Ακούω', heard, 'listening')}>
+            Ξεκίνα{listening.due > 0 && <small className="due">{listening.due} για επανάληψη</small>}
+          </button>
+        )}
       </div>
       <div className="card">
         <h2>Θέματα με εικόνες</h2>

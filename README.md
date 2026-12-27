@@ -7,6 +7,7 @@ A phone-first web app for daily Greek practice at A2 level: vocabulary in contex
 - **Σήμερα**: one session with a clear end. It takes the most urgent reviews from words, verbs, pronouns and pictures, adds a few new things when there is room, and is never longer than the daily goal. The list is fixed when you start; you can stop and continue later the same day.
 - **Εξάσκηση**: a Greek sentence with a missing word and four options (sometimes a Russian word to translate into Greek).
 - **Μαθαίνω**: verbs learned as three forms (γράφω, έγραψα, θα γράψω) in families that change the same way, plus endings and "once or often" sentences. Answers step up from choosing to tiles to typing. Pronouns are 14 small decisions (кого or кому, мой or свой, where the word stands) in four groups, with a table of forms and the rules. Picture themes (eleven so far, from the kitchen to the beach) ask you to find an object, choose its name, then write it with the article; at most five new objects per visit.
+- **Sound**: play buttons and the listening exercises (Ακούω, in Μαθαίνω and in the daily session) use the Greek voice installed on the device; without one they are hidden. A known word is heard in a sentence: choose the meaning, put the sentence together, then write the word.
 - **Στατιστικά**: daily goal, streak, remembered words, activity calendar, settings, backups.
 - **Λέξεις**: the whole word list with search, status filters and examples.
 
@@ -42,4 +43,4 @@ Progress is stored in the browser (IndexedDB, with a localStorage copy) on each 
 - **Online copy**: connect a private GitHub repository on the stats screen. The app keeps `progress.json` there, at most every two minutes while you practise. The access key stays in the browser on that device and is never part of a backup; use a fine-grained token limited to that one repository (Contents: read and write).
 - **Files**: "Εξαγωγή προόδου" and "Εισαγωγή προόδου". An import is merged into the present progress.
 
-Version 1 data (database `greek-learner`, key `greek-learner-progress`) is copied on the first start and never changed. Do not rename existing item keys (`w:<word>`, `v:<lemma>:<tense>` from the old drill, `s:<lemma>[:past|:perf]`, `e:<set>:<person>`, `a:<skill>:<slot>`, `p:<skill>:<slot>`, `o:<word>`): progress is attached to them.
+Version 1 data (database `greek-learner`, key `greek-learner-progress`) is copied on the first start and never changed. Do not rename existing item keys (`w:<word>`, `v:<lemma>:<tense>` from the old drill, `s:<lemma>[:past|:perf]`, `e:<set>:<person>`, `a:<skill>:<slot>`, `p:<skill>:<slot>`, `o:<word>`, `l:<word>` for listening): progress is attached to them.

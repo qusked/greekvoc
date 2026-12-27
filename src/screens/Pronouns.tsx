@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react'
+import { Speak } from '../components/Sound'
 import type { Content, PronounSkill } from '../lib/content'
 import { buildPronoun, checkPronoun, explainRole, PRONOUN_RULES, type PronounQuestion } from '../lib/pronouns'
 import type { ItemState } from '../lib/srs'
@@ -11,7 +12,9 @@ export function PairLines({ skill }: { skill: PronounSkill }) {
     <ul className="phrases">
       {PRONOUN_RULES[skill].pair.map(([el, ru]) => (
         <li key={el}>
-          <span lang="el">{el}</span>
+          <span lang="el">
+            {el} <Speak text={el} small />
+          </span>
           <small lang="ru">{ru}</small>
         </li>
       ))}

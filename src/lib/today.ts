@@ -1,4 +1,5 @@
 import type { Content } from './content'
+import { isReady, listenKeys } from './listening'
 import { pronounKeys } from './pronouns'
 import { sceneKeys, type Scene } from './scenes'
 import { RELEARN_GAP, type PickKind, type Session } from './session'
@@ -11,15 +12,15 @@ import { aspectKeys, endingKeys, mixedOrder } from './verbs'
  * closing the app or practising the same things elsewhere cannot confuse it.
  */
 
-export type Area = 'words' | 'verbs' | 'pronouns' | 'pictures'
-export const AREAS: readonly Area[] = ['words', 'verbs', 'pronouns', 'pictures']
+export type Area = 'words' | 'verbs' | 'pronouns' | 'pictures' | 'listening'
+export const AREAS: readonly Area[] = ['words', 'verbs', 'pronouns', 'pictures', 'listening']
 
 type Items = Readonly<Record<string, ItemState>>
 
-export const areaOf = (key: string): Area => (key[0] === 'w' ? 'words' : key[0] === 'p' ? 'pronouns' : key[0] === 'o' ? 'pictures' : 'verbs')
+export const areaOf = (key: string): Area => (key[0] === 'w' ? 'words' : key[0] === 'p' ? 'pronouns' : key[0] === 'o' ? 'pictures' : key[0] === 'l' ? 'listening' : 'verbs')
 
-/** What a question is about: a noun as a word and as a picture, a verb as a word and in its two forms. */
-export const subjectOf = (key: string): string => (/^[wos]:/.test(key) ? key.slice(2).replace(/:(past|perf)$/, '') : key)
+/** What a question is about: a noun as a word, as a picture and heard, a verb as a word and in its two forms. */
+export const subjectOf = (key: string): string => (/^[wosl]:/.test(key) ? key.slice(2).replace(/:(past|perf)$/, '') : key)
 
 /** Everything that can be asked, by area, in the order in which it is introduced. */
 export function areaKeys(content: Content, scenes: readonly Scene[]): Record<Area, string[]> {
@@ -28,6 +29,7 @@ export function areaKeys(content: Content, scenes: readonly Scene[]): Record<Are
     verbs: [...new Set([...mixedOrder(content), ...endingKeys(), ...aspectKeys(content)])],
     pronouns: pronounKeys(content),
     pictures: [...new Set(scenes.flatMap(sceneKeys))],
+    listening: listenKeys(content),
   }
 }
 
@@ -49,7 +51,7 @@ export interface Plan {
 }
 
 /** How new things are shared out: mostly words. */
-const NEW_PATTERN: readonly Area[] = ['words', 'verbs', 'words', 'pictures', 'words', 'pronouns', 'words', 'verbs', 'words', 'pictures']
+const NEW_PATTERN: readonly Area[] = ['words', 'verbs', 'words', 'listening', 'words', 'pictures', 'words', 'pronouns', 'words', 'verbs', 'listening', 'pictures']
 
 /** Room for new things: at most a sixth of the goal, and none when reviews fill the day. */
 export const newRoom = (goal: number, due: number) => Math.max(0, Math.min(Math.round(goal / 6), Math.floor((goal - due) / 3)))
@@ -60,7 +62,7 @@ const urgency = (s: ItemState, day: number) => (day - s.due + 1) / Math.max(1, I
 export function dueKeys(all: Record<Area, readonly string[]>, items: Items, day: number): Record<Area, string[]> {
   const of = (a: Area) =>
     all[a].filter((k) => items[k] && items[k].due <= day).sort((x, y) => urgency(items[y], day) - urgency(items[x], day) || items[x].last - items[y].last)
-  return { words: of('words'), verbs: of('verbs'), pronouns: of('pronouns'), pictures: of('pictures') }
+  return { words: of('words'), verbs: of('verbs'), pronouns: of('pronouns'), pictures: of('pictures'), listening: of('listening') }
 }
 
 /** Spreads every group evenly over the whole session, so the areas take turns. */
@@ -92,11 +94,13 @@ export function makePlan(all: Record<Area, readonly string[]>, scenes: readonly 
     verbs: all.verbs.filter((k) => !items[k]),
     pronouns: all.pronouns.filter((k) => !items[k]),
     pictures: newPictureKeys(scenes, items),
+    // Only words that can already be read, and none at all where nothing can be heard.
+    listening: all.listening.filter((k) => !items[k] && isReady(k, items)),
   }
   const fresh: string[] = []
   const room = newRoom(goal, total)
   // The pattern goes on where the last list stopped: with a small goal it would otherwise never get past its beginning.
-  const begun = AREAS.reduce((n, a) => n + all[a].length - unseen[a].length, 0)
+  const begun = AREAS.reduce((n, a) => n + all[a].filter((k) => items[k]).length, 0)
   for (let i = begun; fresh.length < room && AREAS.some((a) => unseen[a].length); i++) {
     const key = unseen[NEW_PATTERN[i % NEW_PATTERN.length]].shift()
     if (!key || subjects.has(subjectOf(key))) continue
@@ -106,6 +110,9 @@ export function makePlan(all: Record<Area, readonly string[]>, scenes: readonly 
 
   return { day, epoch, keys: mix([...AREAS.map((a) => due[a].filter((k) => chosen.has(k))), fresh]), fresh }
 }
+
+/** The list without listening, for a phone without a Greek voice and for places where sound is impossible. */
+export const silent = (plan: Plan): Plan => ({ ...plan, keys: plan.keys.filter((k) => areaOf(k) !== 'listening'), fresh: plan.fresh.filter((k) => areaOf(k) !== 'listening') })
 
 /** After travelling west today can be earlier than the plan: then a right answer is due again on the day of the plan. */
 export const asOf = (plan: Plan, today: number): Plan => (today < plan.day ? { ...plan, day: today } : plan)

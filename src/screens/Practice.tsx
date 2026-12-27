@@ -1,7 +1,10 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { Actions, DayBar, Empty, KindBadge, Options, Panel, Verdict } from '../components/Quiz'
+import { Speak } from '../components/Sound'
 import { buildWordCard, type Content, type Phrase, type WordCard } from '../lib/content'
 import { getProgress } from '../lib/store'
+import { full } from '../lib/listening'
+import { readsAloud, speak, stop } from '../lib/speech'
 import { useDeck } from '../lib/useDeck'
 
 export const POS_LABEL: Record<string, string> = {
@@ -45,6 +48,16 @@ export default function Practice({ content }: { content: Content }) {
   }, [deck.serial])
   const next = deck.next
 
+  const say = !card ? '' : card.type === 'gap' ? full(card.phrase) : card.word.el
+  // Before the browser draws, so that it still belongs to the tap that gave the answer.
+  useLayoutEffect(() => {
+    if (!answered) return
+    if (readsAloud()) speak(say)
+    return stop
+    // Only once per answer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [answered, deck.serial])
+
   if (!card) return <Empty>Δεν υπάρχουν λέξεις.</Empty>
   const tone = correct ? 'ok' : 'bad'
 
@@ -56,6 +69,7 @@ export default function Practice({ content }: { content: Content }) {
         {card.type === 'gap' ? (
           <p className="prompt" lang="el">
             <Sentence phrase={card.phrase} filled={answered} tone={tone} />
+            {answered && <Speak text={say} small />}
           </p>
         ) : (
           <div className="prompt-reverse">
@@ -70,14 +84,14 @@ export default function Practice({ content }: { content: Content }) {
           <Panel>
             {card.type === 'reverse' && (
               <p className="panel-el" lang="el">
-                <Sentence phrase={card.phrase} filled />
+                <Sentence phrase={card.phrase} filled /> <Speak text={full(card.phrase)} small />
               </p>
             )}
             <p className="panel-ru" lang="ru">
               {card.phrase.ru}
             </p>
             <p className="panel-word">
-              <b lang="el">{card.word.el}</b> — <span lang="ru">{card.word.ru}</span>
+              <b lang="el">{card.word.el}</b> <Speak text={card.word.el} small /> — <span lang="ru">{card.word.ru}</span>
             </p>
           </Panel>
         )}

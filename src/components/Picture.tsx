@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { Box, Scene, SceneObject } from '../lib/scenes'
-import { speak, useCanSpeak } from '../lib/speech'
+import { Speak } from './Sound'
 
 export type Mark = 'on' | 'ok' | 'bad'
 
@@ -64,17 +64,6 @@ export function Alone({ object: { art, box } }: { object: SceneObject }) {
     <svg className="picture alone" viewBox={`${x - 5} ${y - 5} ${w + 10} ${h + 10}`} role="img" aria-label="Εικόνα">
       {art}
     </svg>
-  )
-}
-
-export function Speak({ text }: { text: string }) {
-  if (!useCanSpeak()) return null
-  return (
-    <button className="speak" type="button" aria-label="Άκουσε" onClick={() => speak(text)}>
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden>
-        <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Zm11.5-1a5 5 0 0 1 0 7m2.5-9.5a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </button>
   )
 }
 
