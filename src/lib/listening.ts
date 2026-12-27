@@ -64,7 +64,7 @@ const VARIANTS: [RegExp, string][] = [
 ]
 
 /** What can be heard: no punctuation, no hyphens, apostrophes or spaces, one spelling of every word. */
-const heard = (s: string) => VARIANTS.reduce((t, [from, to]) => t.replace(from, to), clean(wordsOf(s).join(' ')).replace(/[-' ]/g, ''))
+export const heard = (s: string) => VARIANTS.reduce((t, [from, to]) => t.replace(from, to), clean(wordsOf(s).join(' ')).replace(/[-' ]/g, ''))
 
 export interface ListenQuestion {
   key: string
