@@ -3,7 +3,7 @@ import { SCENES } from '../scenes'
 import { loadContent, type Content } from './content'
 import { newSession, recordAnswer } from './session'
 import { applyAnswer, type ItemState } from './srs'
-import { AREAS, areaKeys, areaOf, asOf, dueKeys, makePlan, newRoom, openKeys, pickPlanned, planned, readPlan, savePlan, subjectOf, type Area, type Plan } from './today'
+import { AREAS, areaKeys, areaOf, asOf, dueKeys, makePlan, newRoom, openKeys, pickPlanned, planned, readPlan, savePlan, silent, subjectOf, type Area, type Plan } from './today'
 
 const T = 20_000
 let content: Content
@@ -14,7 +14,8 @@ beforeAll(async () => {
 })
 
 const state = (box: number, due: number, last = 1): ItemState => ({ box, due, right: box, wrong: 0, last })
-const some = (n: number, make: (i: number) => ItemState) => Object.fromEntries(AREAS.flatMap((a) => all[a].slice(0, n).map((k, i) => [k, make(i)])))
+// Listening takes other words than reading: both about the same word are never asked together.
+const some = (n: number, make: (i: number) => ItemState) => Object.fromEntries(AREAS.flatMap((a) => (a === 'listening' ? all[a].slice(-n || all[a].length) : all[a].slice(0, n)).map((k, i) => [k, make(i)])))
 
 /** Plays a plan to its end the way the trainer does; returns every key asked. */
 function play(plan: Plan, items: Record<string, ItemState>, right: (key: string, n: number) => boolean) {
@@ -90,6 +91,20 @@ describe('the list for today', () => {
     let n = 0
     for (let day = T; day < T + 90; day++) play(makePlan(all, SCENES, items, day, goal), items, () => n++ % 8 !== 0)
     for (const a of AREAS) expect(all[a].filter((k) => items[k]).length, a).toBeGreaterThan(2)
+  })
+
+  it('offers a word for listening only after it can be read, and never where nothing can be heard', () => {
+    const items = some(0, () => state(2, T))
+    for (const k of all.words.slice(0, 20)) items[k] = state(1, T + 5)
+    expect(makePlan(all, SCENES, items, T, 60).keys.some((k) => areaOf(k) === 'listening')).toBe(false)
+    for (const k of all.words.slice(0, 20)) items[k] = state(2, T + 5)
+    const plan = makePlan(all, SCENES, items, T, 60)
+    expect(plan.fresh.some((k) => areaOf(k) === 'listening')).toBe(true)
+    expect(makePlan({ ...all, listening: [] }, SCENES, items, T, 60).keys.some((k) => areaOf(k) === 'listening')).toBe(false)
+    const quiet = silent(plan)
+    expect(quiet.keys).toEqual(plan.keys.filter((k) => areaOf(k) !== 'listening'))
+    play(quiet, items, () => true)
+    expect(openKeys(quiet, items)).toEqual([])
   })
 
   it('makes room for new things only when few reviews wait', () => {

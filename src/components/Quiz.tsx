@@ -41,7 +41,7 @@ export function KindBadge({ kind, extra }: { kind: PickKind; extra?: string }) {
   )
 }
 
-export function Options({ options, picked, onPick, grid }: { options: Option[]; picked: number | null; onPick: (i: number) => void; grid?: boolean }) {
+export function Options({ options, picked, onPick, grid, lang = 'el' }: { options: Option[]; picked: number | null; onPick: (i: number) => void; grid?: boolean; lang?: string }) {
   return (
     <div className={`options${grid ? ' grid2' : ''}`}>
       {options.map((o, i) => {
@@ -52,7 +52,7 @@ export function Options({ options, picked, onPick, grid }: { options: Option[]; 
           else cls += ' dim'
         }
         return (
-          <button key={i} className={cls} disabled={picked !== null} onClick={() => onPick(i)} lang="el">
+          <button key={i} className={cls} disabled={picked !== null} onClick={() => onPick(i)} lang={lang}>
             <span>{o.text}</span>
             {picked === i && o.correct && <Burst />}
           </button>

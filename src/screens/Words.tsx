@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Speak } from '../components/Sound'
 import { fold, wordKey, type Content, type Word } from '../lib/content'
 import { dayNumber, statusOf, type ItemState, type Status } from '../lib/srs'
+import { full } from '../lib/listening'
 import { resetItem, setKnown, useProgress } from '../lib/store'
 import { POS_LABEL, Sentence } from './Practice'
 
@@ -40,12 +42,12 @@ function Row({ word, state, today }: { word: Word; state: ItemState | undefined;
       {open && (
         <div className="word-body">
           <p className="note">
-            {POS_LABEL[word.pos] ?? word.pos} · {word.level} · {dueText(state, today)}
+            <Speak text={word.el} small /> {POS_LABEL[word.pos] ?? word.pos} · {word.level} · {dueText(state, today)}
           </p>
           {word.phrases.map((ph, i) => (
             <div key={i} className="example">
               <p lang="el">
-                <Sentence phrase={ph} filled />
+                <Sentence phrase={ph} filled /> <Speak text={full(ph)} small />
               </p>
               <p className="panel-ru" lang="ru">
                 {ph.ru}

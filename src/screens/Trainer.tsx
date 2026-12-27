@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react'
+import { Speak } from '../components/Sound'
 import { PERSONS, type Content, type Verb } from '../lib/content'
 import type { ItemState } from '../lib/srs'
 import { ASPECT_RULES, buildQuestion, check, diagnose, markChange, sideField, split, type VerbQuestion } from '../lib/verbs'
@@ -18,24 +19,28 @@ export function Form({ verb, field, person }: { verb: Verb; field: VerbQuestion[
 
 /** The three forms a verb is learned by. */
 export function Trio({ verb }: { verb: Verb }) {
+  const forms = [verb.present[0], verb[sideField(verb, 'past')][0], `θα ${verb[sideField(verb, 'perf')][0]}`]
   return (
     <dl className="trio">
       <div>
         <dt>συνήθως</dt>
         <dd>
           <Form verb={verb} field="present" person={0} />
+          <Speak text={forms[0]} small />
         </dd>
       </div>
       <div>
         <dt>χθες</dt>
         <dd>
           <Form verb={verb} field={sideField(verb, 'past')} person={0} />
+          <Speak text={forms[1]} small />
         </dd>
       </div>
       <div>
         <dt>αύριο</dt>
         <dd>
           θα <Form verb={verb} field={sideField(verb, 'perf')} person={0} />
+          <Speak text={forms[2]} small />
         </dd>
       </div>
     </dl>
@@ -49,7 +54,9 @@ export function Phrases({ verb }: { verb: Verb }) {
         (p) =>
           p && (
             <li key={p.el}>
-              <span lang="el">{p.el}</span>
+              <span lang="el">
+                {p.el} <Speak text={p.el} small />
+              </span>
               <small lang="ru">{p.ru}</small>
             </li>
           ),
@@ -150,7 +157,9 @@ function Pair({ skill }: { skill: keyof typeof ASPECT_RULES }) {
     <ul className="phrases pair">
       {ASPECT_RULES[skill].pair.map(([el, ru]) => (
         <li key={el}>
-          <span lang="el">{el}</span>
+          <span lang="el">
+            {el} <Speak text={el} small />
+          </span>
           <small lang="ru">{ru}</small>
         </li>
       ))}

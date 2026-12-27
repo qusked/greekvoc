@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
+import { Speak } from '../components/Sound'
 import { CheckIcon, DayBar, Empty, KindBadge, Options, Panel } from '../components/Quiz'
 import type { Option } from '../lib/content'
 import { newSession, pickNext, recordAnswer, type PickKind, type Session } from '../lib/session'
 import { dayNumber, type ItemState } from '../lib/srs'
 import { answer, getProgress, setKnown } from '../lib/store'
+import { readsAloud, speak, stop } from '../lib/speech'
 import { hasLatin, type Mode, type Result } from '../lib/verbs'
 
 /** What every trainer question has in common. */
@@ -30,7 +32,15 @@ export interface Question {
   tag?: string
   /** options one below the other even when they are short */
   wide?: boolean
+  /** language of the options, when it is not Greek */
+  optionsLang?: string
+  /** what can be heard after the answer; by default the sentence, when it has a gap */
+  say?: string
+  /** it was heard already, so it is not read aloud again */
+  heard?: boolean
 }
+
+const sayOf = (q: Question) => q.say ?? (q.gap === undefined ? q.before + q.answer + q.after : null)
 
 export interface Outcome {
   result: Result
@@ -88,6 +98,12 @@ function useDrill<Q extends Question>(order: readonly string[], build: Build<Q>,
   const next = () => {
     if (!tooSoon()) advance()
   }
+  // A question that is no longer wanted, such as listening where sound is impossible, makes room for the next one.
+  const dropped = card !== null && !order.includes(card.q.key)
+  useLayoutEffect(() => {
+    if (dropped) advance()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dropped])
   /** "I know this": the item must not come back in this session either. */
   const know = () => {
     if (!card || tooSoon()) return
@@ -206,7 +222,7 @@ export interface Spec<Q> {
   /** shown once, before the first question of its kind */
   intro: (q: Q) => ReactNode
   /** between the badge and the sentence */
-  head: (q: Q) => ReactNode
+  head: (q: Q, outcome: Outcome | null) => ReactNode
   /** below the question; in find mode it takes the answer */
   stage?: (q: Q, outcome: Outcome | null, answer: (result: Result, given: string) => void) => ReactNode
   explain: (q: Q, outcome: Outcome) => ReactNode
@@ -235,7 +251,7 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
   const go = (step: () => void) => {
     flushSync(step)
     if (quiz.current) quiz.current.scrollTop = 0
-    const target = quiz.current?.querySelector<HTMLElement>('.type-answer input') ?? quiz.current?.querySelector<HTMLElement>('.prompt')
+    const target = quiz.current?.querySelector<HTMLElement>('.type-answer input') ?? quiz.current?.querySelector<HTMLElement>('.listen-main') ?? quiz.current?.querySelector<HTMLElement>('.prompt')
     target?.focus({ preventScroll: true })
   }
 
@@ -249,6 +265,17 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
     const by = frame.getBoundingClientRect().bottom - buttons.getBoundingClientRect().top + 8
     if (by > 0) quiz.current?.scrollBy({ top: by, behavior: 'smooth' })
   }, [outcome])
+
+  // Before the browser draws, so that it still belongs to the tap that gave the answer.
+  useLayoutEffect(() => {
+    const text = outcome && card && !card.q.heard && readsAloud() ? sayOf(card.q) : null
+    if (text) speak(text)
+    // Only once per answer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outcome])
+  // What is still being said belongs to the card that is left.
+  const serialNow = card?.serial
+  useLayoutEffect(() => stop, [serialNow])
 
   const ended = card === null
   useLayoutEffect(() => {
@@ -278,6 +305,7 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
   }
 
   const { q, kind, serial } = card
+  const say = sayOf(q)
   const ask = typeof asks === 'function' ? asks(q) : asks
   if (q.meet && !met) {
     return (
@@ -318,12 +346,13 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
       {bar}
       <div className={`quiz-body${q.mode === 'type' && !outcome ? ' compact' : ''}`} key={serial}>
         <KindBadge kind={kind} extra={q.tag} />
-        {head(q)}
+        {head(q, outcome)}
         <p className="prompt" lang="el" tabIndex={-1}>
           {q.cue && <span className="cue">{q.cue[0].toLocaleUpperCase('el') + q.cue.slice(1)}:</span>}
           {q.before}
-          {q.gap === 'none' ? null : outcome ? <mark className={`gap filled ${correct ? 'ok' : 'bad'}`}>{q.answer}</mark> : q.gap !== 'after' && <span className="gap" aria-label="κενό" />}
+          {q.gap === 'none' ? null : outcome && q.heard && q.gap ? q.answer : outcome ? <mark className={`gap filled ${correct ? 'ok' : 'bad'}`}>{q.answer}</mark> : q.gap !== 'after' && <span className="gap" aria-label="κενό" />}
           {q.after}
+          {outcome && say && !q.heard && <Speak text={say} small />}
         </p>
         {!find && verdict}
         {stage?.(q, outcome, (result, given) => submit({ result, given, picked: null }))}
@@ -339,6 +368,7 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
           <Options
             grid={!q.wide && q.options.every((o) => o.text.length <= 12)}
             options={q.options}
+            lang={q.optionsLang}
             picked={outcome?.picked ?? null}
             onPick={(i) => submit({ result: q.options[i].correct ? 'right' : 'wrong', given: q.options[i].text, picked: i })}
           />

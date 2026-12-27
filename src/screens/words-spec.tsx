@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
+import { Speak } from '../components/Sound'
 import { buildWordCard, type Content, type WordCard } from '../lib/content'
+import { full } from '../lib/listening'
 import { getProgress } from '../lib/store'
 import type { Question, Spec } from './Drill'
 import { POS_LABEL, Sentence } from './Practice'
@@ -30,6 +32,7 @@ export function useWordSpec(content: Content): Spec<WordQuestion> {
           teach: true,
           tag: POS_LABEL[card.word.pos],
           wide: true,
+          say: card.type === 'gap' ? before + answer + after : card.word.el,
         }
       },
       check: (q, given) => (given === q.answer ? 'right' : 'wrong'),
@@ -48,14 +51,14 @@ export function useWordSpec(content: Content): Spec<WordQuestion> {
         <>
           {card.type === 'reverse' && (
             <p className="panel-el" lang="el">
-              <Sentence phrase={card.phrase} filled />
+              <Sentence phrase={card.phrase} filled /> <Speak text={full(card.phrase)} small />
             </p>
           )}
           <p className="panel-ru" lang="ru">
             {card.phrase.ru}
           </p>
           <p className="panel-word">
-            <b lang="el">{card.word.el}</b> — <span lang="ru">{card.word.ru}</span>
+            <b lang="el">{card.word.el}</b> <Speak text={card.word.el} small /> — <span lang="ru">{card.word.ru}</span>
           </p>
         </>
       ),
