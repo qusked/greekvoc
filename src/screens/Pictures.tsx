@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { Alone, Name, Picture, type Mark } from '../components/Picture'
 import type { Content, Word } from '../lib/content'
-import { buildPicture, checkPicture, cropAround, explainArticle, genderOf, isPlural, lacksArticle, russianOf, type Scene, type SceneObject } from '../lib/scenes'
+import { buildPicture, checkPicture, cropAround, explainArticle, isPlural, lacksArticle, russianOf, type Scene, type SceneObject } from '../lib/scenes'
 import type { ItemState } from '../lib/srs'
 import Drill from './Drill'
 
@@ -34,7 +34,7 @@ function Example({ word, index = 0 }: { word: Word; index?: number }) {
 export function Explore({ content, scene }: { content: Content; scene: Scene }) {
   const [object, setObject] = useState<SceneObject | null>(null)
   const [russian, setRussian] = useState(false)
-  const marks: Partial<Record<string, Mark>> = object ? { [object.word]: genderOf(object.word) } : {}
+  const marks: Partial<Record<string, Mark>> = object ? { [object.word]: 'on' } : {}
   return (
     <>
       <Picture
@@ -82,7 +82,7 @@ export default function Pictures({ content, scene, order, title, onBack }: { con
           <div className="badges">
             <span className="badge badge-new">Νέα λέξη</span>
           </div>
-          {q.object.needsRoom ? <Picture scene={scene} view={cropAround(scene, q.object.box)} marks={{ [q.object.word]: genderOf(q.object.word) }} /> : <Alone object={q.object} />}
+          {q.object.needsRoom ? <Picture scene={scene} view={cropAround(scene, q.object.box)} marks={{ [q.object.word]: 'on' }} /> : <Alone object={q.object} />}
           <Name word={q.object.word} />
           <p className="meaning" lang="ru">
             {russianOf(content, q.object)}

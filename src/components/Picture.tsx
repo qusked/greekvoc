@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { Box, Scene, SceneObject } from '../lib/scenes'
 import { speak, useCanSpeak } from '../lib/speech'
 
-export type Mark = 'on' | 'ok' | 'bad' | 'm' | 'f' | 'n'
+export type Mark = 'on' | 'ok' | 'bad'
 
 const viewBox = (b: Box) => b.join(' ')
 
@@ -43,7 +43,15 @@ export function Picture({ scene, marks = {}, view, label, onTap }: Props) {
         </g>
       ))}
       {frames.flatMap((o) =>
-        (o.frames ?? [o.box]).map(([x, y, w, h], i) => <rect key={o.word + i} className={`frame ${marks[o.word]}`} x={x - 4} y={y - 4} width={w + 8} height={h + 8} rx="9" />),
+        (o.frames ?? [o.box]).map(([x, y, w, h], i) => {
+          const at = { x: x - 4, y: y - 4, width: w + 8, height: h + 8, rx: 9 }
+          return (
+            <g key={o.word + i}>
+              <rect className="frame halo" {...at} />
+              <rect className={`frame ${marks[o.word]}`} {...at} />
+            </g>
+          )
+        }),
       )}
     </svg>
   )
