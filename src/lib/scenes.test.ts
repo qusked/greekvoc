@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { SCENES } from '../scenes'
 import { loadContent, type Content } from './content'
-import { buildPicture, checkPicture, cropAround, explainArticle, isPlural, lacksArticle, NEW_PER_VISIT, objectKey, pictureMode, sceneKeys, visitOrder, type Box } from './scenes'
+import { buildPicture, checkPicture, cropAround, explainArticle, isPlural, lacksArticle, NEW_PER_VISIT, objectKey, pictureMode, sceneKeys, startedKeys, visitOrder, type Box } from './scenes'
 import type { ItemState } from './srs'
 
 let content: Content
@@ -48,7 +48,7 @@ describe.each(SCENES.map((s) => [s.id, s] as const))('scene %s', (_, scene) => {
   it('offers four different names, one of them right, and no second correct one', () => {
     for (const o of scene.objects) {
       for (let i = 0; i < 20; i++) {
-        const q = buildPicture(content, scene, objectKey(o.word), { [objectKey(o.word)]: state(1) })
+        const q = buildPicture(content, [scene], objectKey(o.word), { [objectKey(o.word)]: state(1) })
         expect(q.mode).toBe('choice')
         expect(new Set(q.options.map((x) => x.text)).size).toBe(4)
         expect(q.options.filter((x) => x.correct).map((x) => x.text)).toEqual([o.word])
@@ -70,15 +70,35 @@ describe('steps', () => {
   it('starts one step later for words already known from the cards, and shows unseen words first', () => {
     const scene = SCENES[0]
     const [word] = scene.order
-    expect(buildPicture(content, scene, objectKey(word), {})).toMatchObject({ mode: 'find', meet: true })
-    expect(buildPicture(content, scene, objectKey(word), { [`w:${word}`]: state(1) })).toMatchObject({ mode: 'find', meet: false })
-    expect(buildPicture(content, scene, objectKey(word), { [`w:${word}`]: state(5) })).toMatchObject({ mode: 'choice', meet: false })
+    expect(buildPicture(content, [scene], objectKey(word), {})).toMatchObject({ mode: 'find', meet: true })
+    expect(buildPicture(content, [scene], objectKey(word), { [`w:${word}`]: state(1) })).toMatchObject({ mode: 'find', meet: false })
+    expect(buildPicture(content, [scene], objectKey(word), { [`w:${word}`]: state(5) })).toMatchObject({ mode: 'choice', meet: false })
   })
 
   it('adds a few new things per visit to the ones already started', () => {
     const keys = sceneKeys(SCENES[0])
     expect(visitOrder(SCENES[0], {})).toEqual(keys.slice(0, NEW_PER_VISIT))
     expect(visitOrder(SCENES[0], { [keys[0]]: state(1), [keys[9]]: state(2) })).toEqual([...keys.slice(0, NEW_PER_VISIT + 1), keys[9]])
+  })
+})
+
+describe('several pictures', () => {
+  const shared = objectKey('το τραπέζι')
+  it('review a shared thing once, in either picture', () => {
+    expect(startedKeys(SCENES, { [shared]: state(1), [objectKey('η γάτα')]: state(1) }).sort()).toEqual([objectKey('η γάτα'), shared].sort())
+    const seen = new Set([0, 0.99].map((x) => buildPicture(content, SCENES, shared, { [shared]: state(0, 0) }, () => x).scene.id))
+    expect(seen.size).toBe(2)
+  })
+  it('never offer a name of something inside the frame', () => {
+    const [kitchen, living] = SCENES
+    const offered = (s: typeof kitchen, w: string) => new Set(Array.from({ length: 200 }, () => buildPicture(content, [s], objectKey(w), { [objectKey(w)]: state(1) }).options.map((o) => o.text)).flat())
+    for (const w of ['το μαξιλάρι', 'η κιθάρα']) expect(offered(living, 'ο καναπές').has(w)).toBe(false)
+    for (const w of ['το τραπέζι', 'ο σκύλος']) expect(offered(living, 'το χαλί').has(w)).toBe(false)
+    expect(offered(kitchen, 'το τραπέζι').has('το πιάτο')).toBe(false)
+    expect(offered(living, 'η κιθάρα').has('ο καναπές')).toBe(true)
+  })
+  it('stay in the picture that was opened', () => {
+    for (const s of SCENES) expect(buildPicture(content, [s], shared, {}, () => 0.99).scene).toBe(s)
   })
 })
 

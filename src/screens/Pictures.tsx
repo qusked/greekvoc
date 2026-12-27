@@ -63,9 +63,9 @@ export function Explore({ content, scene }: { content: Content; scene: Scene }) 
   )
 }
 
-export default function Pictures({ content, scene, order, title, onBack }: { content: Content; scene: Scene; order: readonly string[]; title: string; onBack: () => void }) {
-  const build = useCallback((key: string, items: Readonly<Record<string, ItemState>>) => buildPicture(content, scene, key, items), [content, scene])
-  const ruOf = (el: string) => {
+export default function Pictures({ content, scenes, order, title, onBack }: { content: Content; /** where the questions are asked; has to stay the same array */ scenes: readonly Scene[]; order: readonly string[]; title: string; onBack: () => void }) {
+  const build = useCallback((key: string, items: Readonly<Record<string, ItemState>>) => buildPicture(content, scenes, key, items), [content, scenes])
+  const ruOf = (scene: Scene, el: string) => {
     const o = scene.objects.find((x) => x.word === el)
     return o ? russianOf(content, o) : content.wordByKey.get(`w:${el}`)?.ru
   }
@@ -82,7 +82,7 @@ export default function Pictures({ content, scene, order, title, onBack }: { con
           <div className="badges">
             <span className="badge badge-new">Νέα λέξη</span>
           </div>
-          {q.object.needsRoom ? <Picture scene={scene} view={cropAround(scene, q.object.box)} marks={{ [q.object.word]: 'on' }} /> : <Alone object={q.object} />}
+          {q.object.needsRoom ? <Picture scene={q.scene} view={cropAround(q.scene, q.object.box)} marks={{ [q.object.word]: 'on' }} /> : <Alone object={q.object} />}
           <Name word={q.object.word} />
           <p className="meaning" lang="ru">
             {russianOf(content, q.object)}
@@ -92,16 +92,16 @@ export default function Pictures({ content, scene, order, title, onBack }: { con
       head={(q) => {
         if (q.mode === 'find') return null
         if (q.mode === 'type' && !q.object.needsRoom) return <Alone object={q.object} />
-        return <Picture scene={scene} view={cropAround(scene, q.object.box)} marks={{ [q.object.word]: 'on' }} />
+        return <Picture scene={q.scene} view={cropAround(q.scene, q.object.box)} marks={{ [q.object.word]: 'on' }} />
       }}
       stage={(q, outcome, answer) => {
         if (q.mode !== 'find') return null
         const marks: Partial<Record<string, Mark>> = outcome ? { [outcome.given]: 'bad', [q.object.word]: 'ok' } : {}
-        return <Picture scene={scene} marks={marks} label={(o) => russianOf(content, o)} onTap={(o) => answer(o === q.object ? 'right' : 'wrong', o.word)} />
+        return <Picture scene={q.scene} marks={marks} label={(o) => russianOf(content, o)} onTap={(o) => answer(o === q.object ? 'right' : 'wrong', o.word)} />
       }}
       explain={(q, outcome) => {
         const article = q.mode === 'type' && outcome.result === 'wrong' ? explainArticle(q, outcome.given) : null
-        const other = !article && outcome.result === 'wrong' ? ruOf(outcome.given.trim()) : null
+        const other = !article && outcome.result === 'wrong' ? ruOf(q.scene, outcome.given.trim()) : null
         return (
           <>
             {article && <p className="what">{article}</p>}
