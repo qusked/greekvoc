@@ -10,7 +10,10 @@ import { hasLatin, type Mode, type Result } from '../lib/verbs'
 /** What every trainer question has in common. */
 export interface Question {
   key: string
-  mode: Mode
+  /** find: the answer is tapped in the `stage` */
+  mode: Mode | 'find'
+  /** no gap at all, or only the answer once it is given; by default a gap that gets filled */
+  gap?: 'none' | 'after'
   /** when it happens, shown before the sentence */
   cue?: string
   /** text around the gap */
@@ -106,14 +109,18 @@ function useDrill<Q extends Question>(order: readonly string[], build: Build<Q>)
   return { card, met, meet, outcome, submit, next, know }
 }
 
-function TypeAnswer({ what, onSubmit }: { what: string; onSubmit: (text: string) => void }) {
+function TypeAnswer({ what, refuse, onSubmit }: { what: string; refuse?: (text: string) => string | null; onSubmit: (text: string) => void }) {
   const [text, setText] = useState('')
   const [hint, setHint] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!text.trim()) setHint(`${what}.`)
     else if (hasLatin(text)) setHint('Άλλαξε το πληκτρολόγιο σε ελληνικά.')
-    else onSubmit(text)
+    else {
+      const problem = refuse?.(text)
+      if (problem) setHint(problem)
+      else onSubmit(text)
+    }
   }
   return (
     <form className="type-answer" onSubmit={submit}>
@@ -177,15 +184,17 @@ interface Props<Q> {
   build: Build<Q>
   check: (q: Q, given: string) => Result
   /** wording of the answer fields, and what goes between tiles (whole words: every tile has to be used) */
-  ask: { type: string; tiles: string; glue: string }
+  ask: { type: string; tiles: string; glue: string; /** hint for an incomplete answer, which then does not count */ refuse?: (text: string) => string | null }
   /** shown once, before the first question of its kind */
   intro: (q: Q) => ReactNode
   /** between the badge and the sentence */
   head: (q: Q) => ReactNode
+  /** below the question; in find mode it takes the answer */
+  stage?: (q: Q, outcome: Outcome | null, answer: (result: Result, given: string) => void) => ReactNode
   explain: (q: Q, outcome: Outcome) => ReactNode
 }
 
-export default function Drill<Q extends Question>({ order, title, onBack, build, check, ask, intro, head, explain }: Props<Q>) {
+export default function Drill<Q extends Question>({ order, title, onBack, build, check, ask, intro, head, stage, explain }: Props<Q>) {
   const { card, met, meet, outcome, submit, next, know } = useDrill(order, build)
   const [revealed, setRevealed] = useState(false)
   const nextButton = useRef<HTMLButtonElement>(null)
@@ -240,8 +249,21 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
   }
 
   const correct = outcome !== null && outcome.result !== 'wrong'
-  const shown = outcome !== null && (!correct || revealed)
+  // A picture stays in view after a tap: the verdict moves next to the buttons and the explanation opens on request.
+  const find = q.mode === 'find'
+  const shown = outcome !== null && ((!correct && !find) || revealed)
   const give = (given: string) => submit({ result: check(q, given), given, picked: null })
+
+  const verdict = outcome && (
+    <div className={`verdict show ${correct ? 'ok' : 'bad'}`} role="status">
+      {outcome.result === 'right' ? 'Σωστά!' : outcome.result === 'almost' ? 'Σχεδόν! Πρόσεξε τον τόνο.' : 'Λάθος'}
+      {find && !correct && (
+        <span className="tapped">
+          Πάτησες: <b lang="el">{outcome.given}</b>
+        </span>
+      )}
+    </div>
+  )
 
   return (
     <section className="quiz" ref={quiz}>
@@ -253,15 +275,12 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
         <p className="prompt" lang="el" tabIndex={-1}>
           {q.cue && <span className="cue">{q.cue[0].toLocaleUpperCase('el') + q.cue.slice(1)}:</span>}
           {q.before}
-          {outcome ? <mark className={`gap filled ${correct ? 'ok' : 'bad'}`}>{q.answer}</mark> : <span className="gap" aria-label="κενό" />}
+          {q.gap === 'none' ? null : outcome ? <mark className={`gap filled ${correct ? 'ok' : 'bad'}`}>{q.answer}</mark> : q.gap !== 'after' && <span className="gap" aria-label="κενό" />}
           {q.after}
         </p>
-        {outcome && (
-          <div className={`verdict show ${correct ? 'ok' : 'bad'}`} role="status">
-            {outcome.result === 'right' ? 'Σωστά!' : outcome.result === 'almost' ? 'Σχεδόν! Πρόσεξε τον τόνο.' : 'Λάθος'}
-          </div>
-        )}
-        {outcome && outcome.picked === null && outcome.result !== 'right' && (
+        {!find && verdict}
+        {stage?.(q, outcome, (result, given) => submit({ result, given, picked: null }))}
+        {outcome && !find && outcome.picked === null && outcome.result !== 'right' && (
           <p className="yours">
             Η απάντησή σου: <b lang="el">{outcome.given.trim()}</b>
           </p>
@@ -278,22 +297,22 @@ export default function Drill<Q extends Question>({ order, title, onBack, build,
           />
         )}
         {q.mode === 'tiles' && !outcome && <TileAnswer tiles={q.tiles} what={ask.tiles} glue={ask.glue} all={ask.glue !== ''} onSubmit={give} />}
-        {q.mode === 'type' && !outcome && <TypeAnswer what={ask.type} onSubmit={give} />}
+        {q.mode === 'type' && !outcome && <TypeAnswer what={ask.type} refuse={ask.refuse} onSubmit={give} />}
       </div>
       {!outcome && q.mode === 'choice' && <div className="actions" aria-hidden />}
       {outcome && (
         <div className="actions show">
-          {correct && (
+          {find && verdict}
+          {(correct || find) && (
             <div className="actions-row">
               <button className="btn ghost" aria-pressed={revealed} onClick={() => setRevealed(!revealed)}>
                 Εξήγηση
               </button>
-              <button
-                className="btn ghost"
-                onClick={() => go(know)}
-              >
-                <CheckIcon /> Το ξέρω
-              </button>
+              {correct && (
+                <button className="btn ghost" onClick={() => go(know)}>
+                  <CheckIcon /> Το ξέρω
+                </button>
+              )}
             </div>
           )}
           <button className="btn primary" ref={nextButton} onClick={() => go(next)}>

@@ -1590,3 +1590,135 @@ dd {
 .pron-rule[open] summary::after {
   transform: rotate(90deg);
 }
+
+/* ───────── picture themes ───────── */
+
+:root {
+  --g-m: #1d5fb0;
+  --g-f: #a8327f;
+  --g-n: #7a5a00;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --g-m: #6aa6ff;
+    --g-f: #f08fcd;
+    --g-n: #e5bd55;
+  }
+}
+
+.g-m {
+  color: var(--g-m);
+}
+
+.g-f {
+  color: var(--g-f);
+}
+
+.g-n {
+  color: var(--g-n);
+}
+
+.picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radius);
+  background: #f8ead2;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.picture g[role='button'] {
+  cursor: pointer;
+  outline: none;
+}
+
+.picture g[role='button']:focus-visible > rect:last-child {
+  stroke: #1d5fb0;
+  stroke-width: 2.5;
+}
+
+.picture.alone {
+  width: 100%;
+  height: clamp(110px, 20vh, 170px);
+  padding: 10px;
+}
+
+/* the drawing keeps its light colours in dark mode, so the frames do too */
+.frame {
+  fill: none;
+  stroke-width: 4;
+  pointer-events: none;
+  animation: frame-in 0.25s ease-out both;
+}
+
+.frame.on {
+  stroke: #1d5fb0;
+}
+
+.frame.ok {
+  stroke: #1c7a4d;
+}
+
+.frame.bad {
+  stroke: #c5412b;
+  stroke-dasharray: 7 5;
+}
+
+.frame.m {
+  stroke: #1d5fb0;
+}
+
+.frame.f {
+  stroke: #a8327f;
+}
+
+.frame.n {
+  stroke: #7a5a00;
+}
+
+@keyframes frame-in {
+  from {
+    opacity: 0;
+    stroke-width: 12;
+  }
+}
+
+.object-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 1.5rem;
+  font-weight: 750;
+}
+
+.object-name .btn {
+  margin-left: auto;
+  min-height: 44px;
+  font-size: 0.95rem;
+}
+
+.object-card {
+  min-height: 78px;
+  align-content: center;
+}
+
+.speak {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.tapped {
+  margin-left: 8px;
+  font-weight: 500;
+  color: var(--ink);
+}
