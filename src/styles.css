@@ -661,6 +661,17 @@ mark.gap.filled.bad {
   font-weight: 800;
 }
 
+.conj.whens th {
+  width: 60%;
+  padding-right: 10px;
+}
+
+.conj.whens small {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
 /* ───────── pages (stats, words) ───────── */
 
 .page {

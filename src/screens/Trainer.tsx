@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef } from 'react'
 import { Speak } from '../components/Sound'
 import { PERSONS, type Content, type Verb } from '../lib/content'
 import type { ItemState } from '../lib/srs'
-import { ASPECT_RULES, buildQuestion, check, diagnose, markChange, sideField, split, type VerbQuestion } from '../lib/verbs'
+import { ASPECT_RULES, buildQuestion, check, diagnose, markChange, rightWhen, sideField, split, WHENS, whensOf, type VerbQuestion } from '../lib/verbs'
 import Drill, { type Outcome, type Spec } from './Drill'
 
 /** A form with the part that differs from the present stem in colour. */
@@ -65,8 +65,32 @@ export function Phrases({ verb }: { verb: Verb }) {
   )
 }
 
+/** One person of the verb for every cue, so that the pairs stand side by side. */
+function Whens({ q, hit }: { q: VerbQuestion; hit?: boolean }) {
+  return (
+    <table className="conj whens">
+      <tbody>
+        {whensOf(q.verb).map((w) => {
+          const { cue, ru, field, particle } = WHENS[w]
+          return (
+            <tr key={w} className={hit && w === q.when ? 'hit' : ''}>
+              <th scope="row">
+                <span lang="el">{cue}</span>
+                <small lang="ru">{ru}</small>
+              </th>
+              <td lang="el">
+                {particle} <Form verb={q.verb} field={field} person={q.person} />
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
 function Table({ q }: { q: VerbQuestion }) {
-  const particle = q.field === 'subj' || (q.field === 'present' && q.cue.startsWith('αύριο')) ? 'θα ' : ''
+  const particle = q.before.endsWith('θα ') ? 'θα ' : ''
   return (
     <table className="conj" lang="el">
       <tbody>
@@ -136,6 +160,25 @@ function Meet({ q }: { q: VerbQuestion }) {
             <Table q={q} />
           </>
         )}
+        {t.type === 'contrast' && (
+          <>
+            <div className="badges">
+              <span className="badge badge-new">Μία φορά, συχνά, ακόμα</span>
+            </div>
+            <div>
+              <p className="verb-lemma" lang="el">
+                {q.verb.lemma}
+              </p>
+              <p className="verb-ru" lang="ru">
+                {q.verb.ru}
+              </p>
+            </div>
+            <Whens q={q} />
+            <p className="rule" lang="ru">
+              Один раз и готово: основа меняется. Часто или ещё в процессе: основа та же, что в настоящем времени.
+            </p>
+          </>
+        )}
         {t.type === 'aspect' && (
           <>
             <div className="badges">
@@ -168,7 +211,7 @@ function Pair({ skill }: { skill: keyof typeof ASPECT_RULES }) {
 }
 
 function Explanation({ q, outcome }: { q: VerbQuestion; outcome: Outcome }) {
-  const what = outcome.result === 'wrong' ? diagnose(q.verb, q.field, q.person, outcome.given) : null
+  const what = outcome.result === 'wrong' ? rightWhen(q, outcome.given) ?? diagnose(q.verb, q.field, q.person, outcome.given) : null
   const t = q.target
   return (
     <>
@@ -182,6 +225,14 @@ function Explanation({ q, outcome }: { q: VerbQuestion; outcome: Outcome }) {
             {q.sentence.why}
           </p>
           {outcome.result === 'wrong' && <Pair skill={t.skill} />}
+        </>
+      )}
+      {q.when && (
+        <>
+          <p className="rule" lang="ru">
+            {WHENS[q.when].why}
+          </p>
+          <Whens q={q} hit />
         </>
       )}
       {t.type === 'stem' && (

@@ -94,7 +94,7 @@ describe('questions', () => {
 
   it('cover every key once', () => {
     expect(new Set(keys).size).toBe(keys.length)
-    expect([...keys].sort()).toEqual([...V.allStemKeys(content), ...V.endingKeys(), ...V.aspectKeys(content)].sort())
+    expect([...keys].sort()).toEqual([...V.allStemKeys(content), ...V.endingKeys(), ...V.aspectKeys(content), ...V.contrastKeys(content)].sort())
     expect(V.aspectKeys(content)).toHaveLength(30)
   })
 
@@ -145,6 +145,62 @@ describe('questions', () => {
     expect(V.modeFor(at(2), false)).toBe('type')
     // one slip on a well-known form does not go all the way back
     expect(V.modeFor(at(0, 5), true)).toBe('tiles')
+  })
+})
+
+describe('once, often or still', () => {
+  const keys = V.contrastKeys(content)
+  const strip = (s: string) => fold(s)
+
+  it('takes only verbs whose pairs differ by more than the accent', () => {
+    expect(keys.length).toBeGreaterThan(90)
+    for (const k of keys) {
+      const v = verb(k.slice(2))
+      for (let p = 0; p < 6; p++) {
+        expect(strip(v.aorist[p]), k).not.toBe(strip(v.imperfect[p]))
+        expect(strip(v.subj[p]), k).not.toBe(strip(v.present[p]))
+      }
+    }
+    for (const l of ['είμαι', 'έχω', 'κάνω', 'ξέρω', 'θέλω', 'περιμένω']) expect(keys).not.toContain(`c:${l}`)
+  })
+
+  it('asks for the form the cue needs and always offers its counterpart as a wrong option', () => {
+    const twin = { aorist: 'imperfect', imperfect: 'aorist', subj: 'present', present: 'subj' } as const
+    const seen = new Set<string>()
+    for (const k of keys) {
+      for (let i = 0; i < 20; i++) {
+        const q = V.buildQuestion(content, k, { [k]: at(1) })
+        const w = V.WHENS[q.when!]
+        seen.add(q.when!)
+        expect(q.cue).toBe(w.cue)
+        expect(q.answer).toBe(verb(k.slice(2))[w.field][q.person])
+        expect(q.before.endsWith('θα ')).toBe(q.when!.startsWith('fut'))
+        const other = q.verb[twin[q.field]][q.person]
+        expect(q.options.filter((o) => !o.correct).map((o) => o.text), k).toContain(other)
+        expect(V.check(other, q.accepted), `${k} ${other}`).toBe('wrong')
+      }
+    }
+    expect(seen.size).toBe(6)
+  })
+
+  it('begins with "often" or "still", and says when a wrong form would have been right', () => {
+    for (let i = 0; i < 40; i++) {
+      const q = V.buildQuestion(content, 'c:γράφω', {})
+      expect(q).toMatchObject({ meet: true, person: 0, mode: 'choice' })
+      expect(q.when).not.toMatch(/once$/)
+      const [given, says] = q.when!.startsWith('fut') ? ['γράψω', '«θα γράψω» → αύριο, μία φορά'] : ['έγραψα', '«έγραψα» → χθες, μία φορά']
+      expect(V.rightWhen(q, given)).toBe(says)
+      expect(V.rightWhen(q, 'γράφεις')).toBeNull()
+    }
+  })
+
+  it('asks "still" only about things that last', () => {
+    expect(V.whensOf(verb('διαβάζω'))).toContain('past-still')
+    expect(V.whensOf(verb('αρχίζω'))).not.toContain('past-still')
+  })
+
+  it('starts with the verbs already begun', () => {
+    expect(V.contrastKeys(content, { 's:πέφτω': at(1), 's:έρχομαι:perf': at(1) }).slice(0, 2).sort()).toEqual(['c:έρχομαι', 'c:πέφτω'].sort())
   })
 })
 

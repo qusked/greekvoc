@@ -9,6 +9,7 @@
  *   s:<lemma>:perf     only the form after θα / να
  *   e:<set>:<person>   an ending
  *   a:<skill>:<slot>   choosing between the two aspects in a sentence
+ *   c:<lemma>          the right form of one verb for "once", "often" and "still going on", past and future
  */
 import { fold, PERSONS, TENSE_LABEL, verbKey, type AspectItem, type AspectSkill, type Content, type Option, type Verb } from './content'
 import { shuffle } from './session'
@@ -261,18 +262,44 @@ export const ASPECT_RULES: Record<AspectSkill, AspectRule> = {
 /** Each skill is scheduled in three slots with their own sentences, so one lucky answer never settles it. */
 export const SLOTS = 3
 
+// ───────────── contrast: one verb, once, often or still going on ─────────────
+
+export type When = 'past-once' | 'past-often' | 'past-still' | 'fut-once' | 'fut-often' | 'fut-still'
+
+/**
+ * The cues leave only one form possible. "Two hours" or "all day" are not among them: with a closed stretch of time
+ * Greek usually takes έγραψα, but έγραφα can be heard too.
+ */
+export const WHENS: Record<When, { cue: string; ru: string; why: string; field: Field; particle: string }> = {
+  'past-once': { cue: ONCE, ru: 'вчера, один раз', why: 'Случилось один раз и закончилось.', field: 'aorist', particle: '' },
+  'past-often': { cue: OFTEN, ru: 'раньше, каждый день', why: 'В прошлом это повторялось.', field: 'imperfect', particle: '' },
+  'past-still': { cue: 'χθες στις οκτώ, ακόμα', ru: 'вчера в восемь, всё ещё', why: 'Действие ещё шло, конца не видно. Если назван срок («два часа», «весь день»), обычно берут форму «один раз».', field: 'imperfect', particle: '' },
+  'fut-once': { cue: TOMORROW, ru: 'завтра, один раз', why: 'Одно действие в будущем.', field: 'subj', particle: 'θα' },
+  'fut-often': { cue: 'από αύριο, κάθε μέρα', ru: 'с завтрашнего дня, каждый день', why: 'В будущем это будет повторяться: θα + форма настоящего времени.', field: 'present', particle: 'θα' },
+  'fut-still': { cue: 'αύριο στις οκτώ, ακόμα', ru: 'завтра в восемь, всё ещё', why: 'Действие ещё будет идти: θα + форма настоящего времени.', field: 'present', particle: 'θα' },
+}
+
+/** States and once-in-a-lifetime events: "every day" says nothing sensible about them. */
+const NO_CONTRAST = new Set(list('ζω σπουδάζω αγαπάω μπορώ νομίζω πιστεύω συμφωνώ γεννιέμαι παντρεύομαι γίνομαι φαίνομαι βρίσκομαι λυπάμαι νιώθω αισθάνομαι χρειάζομαι μένω καταλαβαίνω θυμάμαι'))
+/** Things that go on for a while, so that "still" makes sense. */
+const LASTING = new Set(list('διαβάζω καθαρίζω ετοιμάζω ψωνίζω ακούω μιλάω περπατάω κολυμπάω οδηγώ δουλεύω μαγειρεύω ταξιδεύω χορεύω γράφω κλαίω παίζω ψάχνω τρέχω πλένω τρώω πίνω πεινάω διψάω γελάω κοιμάμαι ντύνομαι πλένομαι κάθομαι εργάζομαι ετοιμάζομαι ξεκουράζομαι'))
+
+export const whensOf = (v: Verb) => (Object.keys(WHENS) as When[]).filter((w) => !w.endsWith('still') || LASTING.has(v.lemma))
+
 // ───────────── keys and order ─────────────
 
 export type Target =
   | { type: 'stem'; verb: Verb; sides: Side[]; family: Family }
   | { type: 'ending'; set: EndingSet; person: number }
   | { type: 'aspect'; skill: AspectSkill; slot: number }
+  | { type: 'contrast'; verb: Verb }
 
 export const stemKeys = (lemma: string): string[] => (FAMILY_OF.get(lemma)?.split ? [`s:${lemma}:past`, `s:${lemma}:perf`] : [`s:${lemma}`])
 
 export function parseKey(content: Content, key: string): Target {
   const [type, a, b] = key.split(':')
   if (type === 's') return { type: 'stem', verb: content.verbByLemma.get(a)!, sides: b ? [b as Side] : ['past', 'perf'], family: FAMILY_OF.get(a)! }
+  if (type === 'c') return { type: 'contrast', verb: content.verbByLemma.get(a)! }
   if (type === 'e') return { type: 'ending', set: ENDING_BY_ID.get(a)!, person: Number(b) }
   return { type: 'aspect', skill: a as AspectSkill, slot: Number(b) }
 }
@@ -286,11 +313,21 @@ export const aspectKeys = (content: Content) => {
   return skills.flatMap((s) => Array.from({ length: SLOTS }, (_, i) => `a:${s}:${i}`)).filter((k) => aspectPool(content, k).length > 0)
 }
 
+/** Most useful verbs first, as in the mixed session; with `items`, the verbs already begun come before all others. */
+export function contrastKeys(content: Content, items: Readonly<Record<string, ItemState>> = {}): string[] {
+  const lemmas = [...new Set(introduction(content).flatMap((k) => (k.startsWith('s:') ? [k.split(':')[1]] : [])))].filter((l) => !FAMILY_OF.get(l)!.noAspect && !NO_CONTRAST.has(l))
+  const begun = (l: string) => stemKeys(l).some((k) => items[k])
+  return [...lemmas.filter(begun), ...lemmas.filter((l) => !begun(l))].map((l) => `c:${l}`)
+}
+
+/** Everything about verbs. The contrast comes last: it is begun in its own exercise, and from then on its reviews turn up here. */
+export const mixedOrder = (content: Content): string[] => [...introduction(content), ...contrastKeys(content)]
+
 /**
  * Introduction order for the mixed session: a short block of one family, then a frequent irregular verb, an ending and
  * a "once or often" sentence. Reviews are mixed across all of them by the session itself.
  */
-export function mixedOrder(content: Content): string[] {
+function introduction(content: Content): string[] {
   const has = (l: string) => content.verbByLemma.has(l)
   const pick = (ids: string[]) => ids.flatMap((id) => FAMILIES.find((f) => f.id === id)!.lemmas.filter(has))
   const special = new Set(['irr', 'none', 'ika', 'thika', 'stika', 'tika', 'mai-irr'])
@@ -384,6 +421,8 @@ export interface VerbQuestion {
   options: Option[]
   tiles: string[]
   sentence?: AspectItem
+  /** contrast: which of the cues it is */
+  when?: When
   /** show the explanation first */
   meet: boolean
 }
@@ -478,8 +517,25 @@ export function buildQuestion(content: Content, key: string, items: Readonly<Rec
   let particle: string
   let wrong: string[]
   const also: string[] = []
+  /** right elsewhere, but not here */
+  let except: string[] = []
   let meet: boolean
-  if (target.type === 'stem') {
+  let when: When | undefined
+  if (target.type === 'contrast') {
+    verb = target.verb
+    const all = whensOf(verb)
+    // "Once" is what the other exercises ask: here it only keeps the learner reading the cue.
+    const once = !isNew && rnd() < 1 / 3
+    when = one(all.filter((w) => w.endsWith('once') === once), rnd)
+    ;({ field, cue, particle } = WHENS[when])
+    person = isNew ? 0 : Math.floor(rnd() * 6)
+    const twin = ({ aorist: 'imperfect', imperfect: 'aorist', subj: 'present', present: 'subj' } as const)[field]
+    // πάω also passes for a present form, but θα πάω means once.
+    if (field === 'present') except = accepted(verb, 'subj', person)
+    const persons = shuffle([0, 1, 2, 3, 4, 5].filter((p) => p !== person), rnd)
+    wrong = [verb[twin][person], verb[field][persons[0]], verb[twin][persons[0]], ...persons.slice(1).map((p) => verb[field][p])]
+    meet = isNew
+  } else if (target.type === 'stem') {
     verb = target.verb
     const side = one(target.sides, rnd)
     field = sideField(verb, side)
@@ -511,7 +567,7 @@ export function buildQuestion(content: Content, key: string, items: Readonly<Rec
     meet = !Object.keys(items).some((k) => k.startsWith(`e:${set.id}:`))
   }
   const answer = verb[field][person]
-  const ok = [...accepted(verb, field, person), ...also]
+  const ok = [...accepted(verb, field, person), ...also].filter((f) => !except.includes(f))
   const tiles = buildTiles(verb, field, person, rnd)
   return {
     key,
@@ -527,6 +583,7 @@ export function buildQuestion(content: Content, key: string, items: Readonly<Rec
     accepted: ok,
     options: options(answer, ok, wrong, rnd),
     tiles,
+    when,
     meet,
   }
 }
@@ -575,6 +632,20 @@ export function diagnose(v: Verb, field: Field, person: number, given: string): 
       const form = accepted(v, f, p).find((x) => fold(x) === g)
       if (form) return `«${form}» → ${FIELD_TENSE[f]}, ${PERSONS[p]}`
     }
+  }
+  return null
+}
+
+/** The contrast exercise: when the given form would have been right, e.g. "«θα γράψω» → αύριο, μία φορά". */
+export function rightWhen(q: VerbQuestion, given: string): string | null {
+  if (!q.when) return null
+  const g = fold(bare(given))
+  const { particle } = WHENS[q.when]
+  for (const w of whensOf(q.verb)) {
+    const x = WHENS[w]
+    if (x.particle !== particle || x.field === q.field) continue
+    const form = accepted(q.verb, x.field, q.person).find((f) => fold(f) === g)
+    if (form) return `«${particle && `${particle} `}${form}» → ${x.cue}`
   }
   return null
 }
