@@ -8,7 +8,7 @@ import { setReadsAloud, useCanSpeak, useReadsAloud } from '../lib/speech'
 import { pronounKeys } from '../lib/pronouns'
 import { sceneKeys } from '../lib/scenes'
 import { SCENES } from '../scenes'
-import { allStemKeys, aspectKeys, endingKeys } from '../lib/verbs'
+import { allStemKeys, aspectKeys, contrastKeys, endingKeys } from '../lib/verbs'
 import Backup from './Backup'
 
 interface Tally {
@@ -120,12 +120,13 @@ export default function Stats({ content }: { content: Content }) {
     }))
     const verbs = tally(allStemKeys(content), p.items, today)
     const aspect = tally(aspectKeys(content), p.items, today)
+    const contrast = tally(contrastKeys(content), p.items, today)
     const endings = tally(endingKeys(), p.items, today)
     const pronouns = tally(pronounKeys(content), p.items, today)
     const pictures = tally([...new Set(SCENES.flatMap(sceneKeys))], p.items, today)
     const listening = tally(listenKeys(content), p.items, today)
     const all = Object.values(p.days).reduce((a, d) => ({ n: a.n + d.n, ok: a.ok + d.ok }), { n: 0, ok: 0 })
-    return { words, levels, verbs, aspect, endings, pronouns, pictures, listening, all, days: Object.values(p.days).filter((d) => d.n > 0).length }
+    return { words, levels, verbs, aspect, contrast, endings, pronouns, pictures, listening, all, days: Object.values(p.days).filter((d) => d.n > 0).length }
   }, [content, p, today])
 
   const log = todayLog(p)
@@ -149,7 +150,7 @@ export default function Stats({ content }: { content: Content }) {
           </div>
           <div>
             <dt>Για επανάληψη</dt>
-            <dd>{s.words.due + s.verbs.due + s.aspect.due + s.endings.due + s.pronouns.due + s.pictures.due + (canSpeak ? s.listening.due : 0)}</dd>
+            <dd>{s.words.due + s.verbs.due + s.aspect.due + s.contrast.due + s.endings.due + s.pronouns.due + s.pictures.due + (canSpeak ? s.listening.due : 0)}</dd>
           </div>
         </dl>
       </div>
@@ -186,6 +187,7 @@ export default function Stats({ content }: { content: Content }) {
         <div className="levels">
           {[
             { name: 'Μία φορά ή συχνά;', t: s.aspect },
+            { name: 'Μία φορά, συχνά, ακόμα', t: s.contrast },
             { name: 'Καταλήξεις', t: s.endings },
           ].map(({ name, t }) => (
             <div key={name} className="level wide">

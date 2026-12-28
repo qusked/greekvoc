@@ -19,8 +19,8 @@ type Items = Readonly<Record<string, ItemState>>
 
 export const areaOf = (key: string): Area => (key[0] === 'w' ? 'words' : key[0] === 'p' ? 'pronouns' : key[0] === 'o' ? 'pictures' : key[0] === 'l' ? 'listening' : 'verbs')
 
-/** What a question is about: a noun as a word, as a picture and heard, a verb as a word and in its two forms. */
-export const subjectOf = (key: string): string => (/^[wosl]:/.test(key) ? key.slice(2).replace(/:(past|perf)$/, '') : key)
+/** What a question is about: a noun as a word, as a picture and heard, a verb as a word, in its two forms and in the contrast. */
+export const subjectOf = (key: string): string => (/^[woslc]:/.test(key) ? key.slice(2).replace(/:(past|perf)$/, '') : key)
 
 /** Everything that can be asked, by area, in the order in which it is introduced. */
 export function areaKeys(content: Content, scenes: readonly Scene[]): Record<Area, string[]> {

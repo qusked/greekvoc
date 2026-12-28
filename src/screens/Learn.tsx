@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import type { Content } from '../lib/content'
 import { dayNumber, isDue, statusOf, type ItemState } from '../lib/srs'
 import { getProgress, seed, useProgress } from '../lib/store'
-import { aspectKeys, endingKeys, FAMILIES, familyKeys, mixedOrder, seedItems, stemKeys, type Family } from '../lib/verbs'
+import { aspectKeys, contrastKeys, endingKeys, FAMILIES, familyKeys, mixedOrder, seedItems, stemKeys, type Family } from '../lib/verbs'
 import { groupKeys, PRONOUN_GROUPS, PRONOUN_RULES, PRONOUN_TABLE, pronounKeys } from '../lib/pronouns'
 import { listenOrder, MIN_LISTEN } from '../lib/listening'
 import { useCanSpeak } from '../lib/speech'
@@ -45,7 +45,7 @@ export default function Learn({ content }: { content: Content }) {
   const canSpeak = useCanSpeak()
   const today = dayNumber()
   const [view, setView] = useState<View>(HOME)
-  const decks = useMemo(() => ({ mixed: mixedOrder(content), aspect: aspectKeys(content), endings: endingKeys(), pronouns: pronounKeys(content) }), [content])
+  const decks = useMemo(() => ({ mixed: mixedOrder(content), aspect: aspectKeys(content), contrast: contrastKeys(content), endings: endingKeys(), pronouns: pronounKeys(content) }), [content])
 
   // The scrolling container stays while the pages inside it change: open each page at its top, the home page and the list where they were left.
   const home = useRef<HTMLElement>(null)
@@ -216,6 +216,7 @@ export default function Learn({ content }: { content: Content }) {
 
   const mixed = counts(decks.mixed, items, today)
   const aspect = counts(decks.aspect, items, today)
+  const contrast = counts(decks.contrast, items, today)
   const endings = counts(decks.endings, items, today)
   const pronouns = counts(decks.pronouns, items, today)
   const heard = listenOrder(content, items)
@@ -246,8 +247,13 @@ export default function Learn({ content }: { content: Content }) {
           </button>
           <button onClick={train('aspect', 'Μία φορά ή συχνά;', decks.aspect)}>
             <b>Μία φορά ή συχνά;</b>
-            <small lang="ru">έγραψα или έγραφα</small>
+            <small lang="ru">предложения: έγραψα или έγραφα</small>
             <Bar {...aspect} />
+          </button>
+          <button onClick={train('contrast', 'Μία φορά, συχνά, ακόμα', contrastKeys(content, items))}>
+            <b>Μία φορά, συχνά, ακόμα</b>
+            <small lang="ru">один раз, часто или ещё в процессе: каждый глагол во всех формах</small>
+            <Bar {...contrast} />
           </button>
           <button onClick={train('endings', 'Καταλήξεις', decks.endings)}>
             <b>Καταλήξεις</b>
